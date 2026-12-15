@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Лавка • Симулятор торговли</title>
+<link rel="stylesheet" href="/style.css">
+<header><div class="wrap bar"><strong><span>▥</span> Лавка</strong><nav>
+<button onclick="tab(0)">Магазин</button><button onclick="tab(1)">Операции</button><button onclick="tab(2)">Управление</button>
+</nav><b id="day"></b></div></header>
+<main class="wrap">
+<div class="bar"><h1 id="title"></h1><select id="store" aria-label="Точка" onchange="clearFilters();load()"></select></div>
+<div class="stats" id="stats"></div>
+<section>
+<div class="hero"><article class="scene"><b id="traffic"></b></article>
+<article id="growth"></article></div>
+<article><div class="bar"><h2>Прилавок</h2><div class="filters"><input id="find" placeholder="Поиск товара" oninput="products()"><select id="filter" onchange="products()"><option>Все остатки</option><option>Мало</option><option>Нет в наличии</option></select></div></div>
+<div class="scroll"><table><thead><tr><th>Товар<th>Закупка<th>Продажа<th>Остаток<th>Партия, шт.<th>Действия</thead><tbody id="goods"></tbody></table></div></article>
+</section>
+<section hidden><article><div class="bar"><h2>Журнал операций</h2><button onclick="clearFilters();load()">Снять фильтры</button></div>
+<div class="filters"><input id="q" placeholder="Найти товар" oninput="searchLog()">
+<select id="kind" onchange="searchLog()"><option value="">Все операции</option><option>Поставка</option><option>Продажа</option><option>Автозаказ</option><option>Нет средств</option><option>Нет товара</option><option>Развитие</option><option>Вывод</option><option>Перевод</option></select>
+<label>С дня <input type="number" min="1" id="start" onchange="searchLog()"></label><label>по <input type="number" min="1" id="end" onchange="searchLog()"></label></div>
+<div id="summary"></div>
+<div class="scroll"><table><thead><tr><th>№<th>День<th>Операция<th>Товар<th>Шт.<th>Осталось<th>Сумма<th>В кассе</thead><tbody id="rows"></tbody></table></div><div class="bar" id="pages"></div></article></section>
+<section hidden><div class="hero"><article id="rules"></article><article id="wallet"></article></div><article id="weights"></article></section>
+</main><aside role="status" hidden></aside>
+<script src="/app.js"></script></html>

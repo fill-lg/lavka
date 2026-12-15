@@ -1,0 +1,159 @@
+import json
+import random
+import sqlite3
+
+# Название, закупка, продажа
+GOODS = [('Хлеб', 25, 50), ('Молоко', 45, 80), ('Яблоки', 35, 65),
+         ('Сыр', 80, 140), ('Сок', 40, 75), ('Кофе', 90, 160)]
+START = 3000
+COST = [800, 2500]
+TRAFFIC = [12, 26, 40]
+
+
+def shop():
+    return dict(cash=START, stock=[5]*6, weights=[1]*6, auto=False, low=2, batch=8)
+
+
+def connect(path):
+    db = sqlite3.connect(path)
+    db.row_factory = sqlite3.Row
+    db.create_function('lower_ru', 1, str.lower)
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS game(id INTEGER PRIMARY KEY, data TEXT);
+    CREATE TABLE IF NOT EXISTS log(
+      id INTEGER PRIMARY KEY, day INTEGER, store INTEGER, kind TEXT,
+      item TEXT, qty INTEGER, delta INTEGER, balance INTEGER, stock INTEGER);
+    CREATE INDEX IF NOT EXISTS by_shop ON log(store, day);
+    """)
+    state = dict(day=1, level=0, stores=[shop()], wallet=0)
+    db.execute('INSERT OR IGNORE INTO game VALUES(1,?)', (json.dumps(state),))
+    db.commit()
+    return db
+
+
+def number(value, low, high):
+    if type(value) is not int or not low <= value <= high:
+        raise ValueError(f'Нужно целое число от {low} до {high}')
+    return value
+
+
+def play(db, p):
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        g = json.loads(db.execute('SELECT data FROM game').fetchone()[0])
+        idx = number(p.get('store', 0), 0, len(g['stores'])-1)
+        s = g['stores'][idx]
+        action = p['action']
+        level = g['level']
+        sold = missed = orders = failed = 0
+
+        def record(kind, amount, i=None, qty=0):
+            s['cash'] += amount
+            item, stock = '', None
+            if i is not None:
+                s['stock'][i] += qty
+                item, stock = GOODS[i][0], s['stock'][i]
+            db.execute('INSERT INTO log VALUES(NULL,?,?,?,?,?,?,?,?)',
+                       (g['day'], idx, kind, item, qty, amount, s['cash'], stock))
+
+        def buy(i, n, auto=False):
+            nonlocal orders, failed
+            cost = GOODS[i][1]*n
+            if cost > s['cash']:
+                if not auto:
+                    raise ValueError(f'Нужно {cost} ₽. Партия отменена целиком.')
+                failed += 1
+                record('Нет средств', 0, i)
+                return
+            record('Автозаказ' if auto else 'Поставка', -cost, i, n)
+            orders += 1
+
+        def sale(i):
+            nonlocal sold, missed
+            if not s['stock'][i]:
+                missed += 1
+                record('Нет товара', 0, i)
+                return
+            record('Продажа', GOODS[i][2], i, -1)
+            sold += 1
+            s['weights'][i] = min(20, s['weights'][i]+1)
+            if s['auto'] and s['stock'][i] <= s['low']:
+                buy(i, s['batch'], True)
+
+        msg = 'Сохранено'
+        if action in ('buy', 'sell'):
+            i = number(p['item'], 0, 5)
+            if action == 'buy':
+                buy(i, number(p['qty'], 1, 999))
+                msg = f"{GOODS[i][0]} · принято {p['qty']} шт."
+            elif not s['stock'][i]:
+                raise ValueError('Товар закончился. Закажите партию.')
+            else:
+                sale(i)
+                msg = f'{GOODS[i][0]} · продано за {GOODS[i][2]} ₽'
+        elif action == 'days':
+            for _ in range(number(p['days'], 1, 30)):
+                for idx, s in enumerate(g['stores']):
+                    # Старые сигналы постепенно теряют влияние.
+                    s['weights'] = [max(1, w-1) for w in s['weights']]
+                    for i in range(6):
+                        if s['auto'] and s['stock'][i] <= s['low']:
+                            buy(i, s['batch'], True)
+                    for _ in range(TRAFFIC[level]):
+                        sale(random.choices(range(6), weights=s['weights'])[0])
+                g['day'] += 1
+            msg = f'Все точки · продаж {sold} · ушли без покупки {missed}'
+        elif action == 'rule':
+            s.update(auto=p['auto'] is True, low=number(p['low'], 0, 99),
+                     batch=number(p['batch'], 1, 999))
+            msg = 'Правило сохранено'
+        elif action == 'reset':
+            s['weights'] = [1]*6
+            msg = 'Спрос снова равномерный'
+        elif action == 'withdraw':
+            n = number(p['qty'], 1, s['cash']) if s['cash'] else 0
+            if not n:
+                raise ValueError('Касса пуста')
+            record('Вывод', -n)
+            g['wallet'] += n
+            msg = f'В кошелёк переведено {n} ₽'
+        elif action == 'expand':
+            if level == 2 or idx or s['cash'] < COST[level] + 1500*level:
+                raise ValueError('Для расширения нужна достаточная сумма в первой кассе')
+            record('Развитие', -COST[level])
+            g['level'] += 1
+            if level == 1:
+                branch = shop()
+                branch['cash'], branch['stock'] = 0, [0]*6
+                g['stores'].append(branch)
+                transfer = s["cash"] // 3
+                record("Перевод", -transfer)
+                idx, s = 1, branch
+                record('Перевод', transfer)
+            msg = 'Магазин открыт!' if not level else 'Вторая точка открыта. Заполните её склад.'
+        else:
+            raise ValueError('Неизвестное действие')
+        db.execute('UPDATE game SET data=?', (json.dumps(g),))
+        if action in ('sell', 'days') and (orders or failed):
+            msg += f' · автозаказов {orders} · без средств {failed}'
+        return {'message': msg}
+
+
+def report(db, p):
+    db.execute('BEGIN')
+    g = json.loads(db.execute('SELECT data FROM game').fetchone()[0])
+    idx = int(p.get('store', 0))
+    start, end = int(p.get('start') or 1), int(p.get('end') or g['day'])
+    args = [idx, start, end, '%'+p.get('q','')+'%', p.get('kind','')]
+    where = """ FROM log WHERE store=?1 AND day BETWEEN ?2 AND ?3
+                AND (lower_ru(item || ' ' || kind)) LIKE ?4 AND (?5='' OR kind=?5)"""
+    totals = db.execute("""SELECT count(*) n, coalesce(sum(delta),0) net,
+        coalesce(sum(CASE WHEN kind='Продажа' THEN delta ELSE 0 END),0) revenue,
+        coalesce(sum(CASE WHEN kind IN ('Поставка','Автозаказ','Развитие')
+                     THEN -delta ELSE 0 END),0) costs,
+        coalesce(sum(CASE WHEN kind='Вывод' THEN -delta ELSE 0 END),0) taken,
+        coalesce(sum(CASE WHEN kind='Перевод' THEN delta ELSE 0 END),0) transfers""" + where, args)
+    page = max(0, int(p.get('page',0)))
+    rows = db.execute('SELECT *'+where+' ORDER BY id DESC LIMIT 25 OFFSET ?6', args+[25*page])
+    return dict(**g, goods=GOODS, traffic=TRAFFIC, cost=COST,
+                totals=dict(totals.fetchone()), rows=list(map(dict, rows)))

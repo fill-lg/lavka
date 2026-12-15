@@ -1,0 +1,19 @@
+*{box-sizing:border-box}body{margin:0;background:#f6f5eb;color:#193e34;font:15px Arial,sans-serif;padding-bottom:50px}
+.wrap{width:min(1140px,94%);margin:auto}.bar,.filters,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bar{justify-content:space-between}
+header{background:#123e32;color:white;padding:15px 0}strong{font-size:26px;letter-spacing:-1px}strong span,#day{color:#ffda69}
+button,input,select{font:inherit;color:inherit;padding:10px 14px;border:1px solid #d5ded2;background:white;border-radius:10px;max-width:100%}
+button{cursor:pointer;background:#e6f2e7;border:0;font-weight:bold}button:hover{filter:brightness(.92)}button:active{transform:translateY(1px)}button:disabled{opacity:.5;cursor:default}
+nav button{background:transparent;color:#e3efe4}nav .active,.sun{background:#ffcf55;color:#233926}
+h1,h2,h3{letter-spacing:-.7px;margin:0}h1{font-size:32px;margin:26px 0 18px}h2{font-size:22px}p,label,small,th{color:#577069;line-height:1.55}
+.stats,.hero,.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+article,.stat{background:#fffefa;border:1px solid #dee2d6;border-radius:19px;padding:22px;box-shadow:0 3px 0 #23392608}
+.stat{padding:16px 21px}.stat b{display:block;font-size:26px;margin-top:6px}.stat:first-child{background:#196048;color:white}.stat:first-child small{color:#e4ffeb}small,th{font-size:13px;font-weight:bold}
+.hero{grid-template-columns:1.9fr 1fr}.scene{background:url(/town.png) center 52%/cover;image-rendering:pixelated;min-height:290px;padding:16px}.scene b{display:inline-block;background:#fffefaef;border-radius:30px;padding:9px 14px;font-size:14px}
+.green{background:#166448;color:white}.wide{width:100%;margin-top:12px}.track{background:#e5ebe2;height:9px;border-radius:9px;overflow:hidden;margin:12px 0}.track i{display:block;background:#efad2e;height:100%}
+hr{border:none;border-top:1px solid #e6e9df;margin:18px 0}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;margin:14px 0}th,td{text-align:left;padding:10px;border-bottom:1px solid #e9ebe3}th{background:#f5f6ef}td:last-child{text-align:right}th:last-child{text-align:right}
+input[type=number]{width:85px}input{width:180px}input[type=checkbox]{width:auto;accent-color:green}td button{margin-left:5px}em{font:22px Arial;margin-right:10px}.bad{color:#ad451e}.good{color:#197250}
+aside{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#143c32;color:white;padding:16px 23px;border-radius:12px;width:max-content;max-width:95%;box-shadow:0 5px 25px #0003;pointer-events:none}
+.grid{grid-template-columns:repeat(3,1fr)}section .filters{margin:10px 0}#summary{background:#f5f6ed;padding:12px;line-height:1.8;border-radius:10px}
+@media(max-width:800px){.hero,.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr;gap:8px}.stat,article{padding:13px}.stat b{font-size:21px}nav{order:3;width:100%;justify-content:space-between;gap:0}nav button{padding:10px 7px;font-size:14px}.scene{min-height:210px}h1{font-size:25px}.filters input{width:145px}
+#goods tr{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:9px 0;border-bottom:1px solid #ddd}#goods td{padding:5px 0;border:none}#goods td:last-child{grid-column:span 2;text-align:left}#goods td:nth-child(2):before{content:'Закупка ' }#goods td:nth-child(3):before{content:'Продажа '}#goods td:nth-child(4):before{content:'На складе '}#goods td:nth-child(5):before{content:'Партия ' }section:first-of-type thead{display:none}}
