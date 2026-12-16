@@ -67,3 +67,35 @@ class GameTest(unittest.TestCase):
                                       (idx,name)).fetchone()[0]
                 self.assertEqual(s['stock'][i], qty+(0 if idx else 5))
         self.assertEqual(transfers,0)
+
+    def test_return_cash(self):
+        self.act('withdraw', qty=3000)
+        with self.assertRaises(ValueError):
+            self.act('deposit', qty=3001)
+        self.act('deposit', qty=2750)
+        data = self.state()
+        self.assertEqual(data['wallet'], 250)
+        self.assertEqual(data['stores'][0]['cash'], 2750)
+        a = data['totals']
+        self.assertEqual((a['deposited'], a['taken'], a['net']), (2750,3000,-250))
+        self.assertEqual((a['revenue'], a['costs']), (0,0))
+        self.act('undo')
+        self.assertEqual(self.state()['wallet'], 3000)
+
+    def test_undo_batch_and_expansion(self):
+        self.act('rule', auto=True, low=2, batch=5)
+        self.act('expand')
+        self.act('days', days=10)
+        before = self.state()
+        self.act('expand')
+        self.act('undo', store=1)
+        self.assertEqual(self.state()['stores'], before['stores'])
+        self.act('days', days=30)
+        with self.assertRaises(ValueError):
+            self.act('undo', revision=before['revision'])
+        self.act('undo')
+        after = self.state()
+        for key in ('stores','totals','rows','day','wallet','level'):
+            self.assertEqual(before[key], after[key])
+        with self.assertRaises(ValueError):
+            self.act('undo')

@@ -30,19 +30,60 @@ async function load(){
     if(request!==version)return
     if(data.error)return notify(data.error)
     game=data
+    if(!data.stores[+params.get('store')]){
+      $('store').value='0'
+      return load()
+    }
     shop=data.stores[+params.get('store')]
     render()
   }catch(e){console.error(e);notify('Не удалось загрузить данные. Проверьте сервер.')}
 }
+function approve(action, {qty,days,item}){
+  const cash=shop.cash
+  const point=$('store').selectedOptions[0].text
+  if(action==='undo')
+    return confirm('Отменить последнее действие?\n'+game.undo+'\nИгра вернётся к предыдущему состоянию. Повторить отмену нельзя.')
+  if(action==='reset')return confirm(point+' · Сбросить веса всех товаров до 1?')
+  if(action==='days' && days>1)
+    return confirm('Провести '+days+' дней сразу? За это время во всех точках ожидается '+days*game.traffic[game.level]*game.stores.length+' покупателей. Автозаказы будут оплачены из касс.')
+  if(action==='expand'){
+    const left=cash-game.cost[game.level]
+    const transfer=Math.floor(left/3)
+    return confirm(game.level===0 ? 'Открыть магазин за 800 ₽? В кассе останется '+money(left)
+      : 'Открыть сеть за 2 500 ₽? В Центре останется '+money(left-transfer)+', в Парк перейдёт '+money(transfer)+'.')
+  }
+  if(action==='buy'){
+    const cost=qty*game.goods[item][1]
+    if(cost>=cash/3 && cost<=cash)
+      return confirm(point+' · Заказать '+game.goods[item][0]+' × '+qty+' за '+money(cost)+'? Останется '+money(cash-cost)+'.')
+  }
+  if(action==='withdraw' || action==='deposit'){
+    const deposit=action==='deposit'
+    const limit=deposit?game.wallet:cash
+    if(!Number.isInteger(qty)||qty<1||qty>limit){
+      notify(limit?'Укажите целую сумму от 1 до '+money(limit):'Нет доступных средств')
+      return false
+    }
+    const change=deposit?qty:-qty
+    return confirm(point+' · '+(deposit?'Внести в кассу ':'Забрать в кошелёк ')+money(qty)+'?\nПосле перевода в кассе '+money(cash+change)+', в кошельке '+money(game.wallet-change)+'.')
+  }
+  return true
+}
 async function act(action, extra={}){
-  if(busy)return
+  if(busy || !approve(action,extra))return
   busy=true
   try{
     const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action,store:+$('store').value,...extra})})
+      body:JSON.stringify({action,revision:game.revision,store:+$('store').value,...extra})})
     const data=await response.json()
     notify(data.error||data.message)
-    if(response.ok)await load()
+    if(response.ok){
+      if(action==='undo'){
+        clearFilters()
+        $('store').value=String(data.store)
+      }
+      await load()
+    }
   }catch(e){notify('Проверьте соединение и обновите страницу')}
   finally{busy=false}
 }
@@ -65,6 +106,8 @@ function render(){
   html('store',game.stores.map((_,i)=>`<option value="${i}" ${i===idx?'selected':''}>${i?'Точка 2 · Парк':'Точка 1 · Центр'}</option>`).join(''))
   $('store').hidden=l<2
   html('title',['Мой ларёк','Мой магазин','Моя сеть'][l])
+  $('undo').hidden=!game.undo
+  $('undo').title=game.undo||''
   html('day','☀　День '+game.day)
   const filtered=filters.some(k=>$(k).value)
   html('stats',[['В кассе',shop.cash],['Выручка',a.revenue],['Расходы',a.costs],['Личный кошелёк',game.wallet]]
@@ -80,8 +123,8 @@ function render(){
     <div class="filters"><button class="sun" onclick="act('days',{days:1})">Завершить день</button>
     <button onclick="act('days',{days:7})">+7</button><button onclick="act('days',{days:30})">+30</button></div>`)
   products()
-  html('summary',`По выборке · ${a.n} записей　 Результат <b>${money(a.revenue-a.costs)}</b>　 Вывод ${money(a.taken)}　 Переводы ${money(a.transfers)}　 Изменение кассы <b>${money(a.net)}</b><br>
-    <small>Результат = продажи − поставки − развитие. Изменение кассы = результат − вывод + переводы.</small>`)
+  html('summary',`По выборке · ${a.n} записей　 Результат <b>${money(a.revenue-a.costs)}</b>　 Вывод ${money(a.taken)}　 Пополнение ${money(a.deposited)}　 Переводы ${money(a.transfers)}　 Изменение кассы <b>${money(a.net)}</b><br>
+    <small>Результат = продажи − поставки − развитие. Изменение кассы = результат − вывод + пополнение + переводы.</small>`)
   html('rows',game.rows.map(r=>`<tr><td>${r.id}<td>${r.day}<td class="${r.kind==='Автозаказ'?'good':''}">${r.kind}<td>${r.item||'—'}<td>${r.qty>0?'+':''}${r.qty}<td>${r.stock??'—'}<td class="${r.delta<0?'bad':'good'}">${money(r.delta)}<td>${money(r.balance)}</tr>`).join('')||'<tr><td colspan="8">Нет операций</td></tr>')
   html('pages',`<button ${page?'':'disabled'} onclick="page--;load()">← Назад</button> ${page+1} / ${Math.max(1,Math.ceil(a.n/25))}<button ${(page+1)*25>=a.n?'disabled':''} onclick="page++;load()">Далее →</button>`)
   html('rules',`<div class="bar"><h2>Автозаказ</h2><label><input id="auto" type="checkbox" ${shop.auto?'checked':''}> Включить</label></div>
@@ -89,8 +132,10 @@ function render(){
     <div class="filters"><label>Порог <input id="low" type="number" value="${shop.low}"></label>
     <label>Партия <input id="batch" type="number" value="${shop.batch}"></label>
     <button class="green" onclick="act('rule',{auto:$('auto').checked,low:+$('low').value,batch:+$('batch').value})">Сохранить</button></div>`)
-  html('wallet',`<h2>Личный кошелёк</h2><p>Заберите деньги из кассы этой точки. Вернуть их в бизнес нельзя.</p>
-    <div class="filters"><input aria-label="Сумма" id="sum" type="number" value="100"><button class="sun" onclick="act('withdraw',{qty:+$('sum').value})">Забрать ₽</button></div>`)
+  html('wallet',`<h2>Личный кошелёк</h2><p>Доступно <b>${money(game.wallet)}</b>. Деньги можно внести в любую выбранную точку.</p>
+    <label>Сумма, ₽ <input id="sum" type="number" min="1" value="${Math.min(100,game.wallet||shop.cash)}"></label>
+    <div class="filters"><button ${shop.cash?'':'disabled'} onclick="act('withdraw',{qty:+$('sum').value})">В кошелёк</button>
+    <button class="green" ${game.wallet?'':'disabled'} onclick="act('deposit',{qty:+$('sum').value})">В кассу</button></div>`)
   const total=shop.weights.reduce((x,y)=>x+y)
   html('weights',`<div class="bar"><h2>Спрос покупателей</h2><button onclick="act('reset')">Сбросить спрос</button></div>
     <p>Каждая продажа добавляет 1 к весу товара до 20. В начале дня вес снижается на 1 до минимума 1. Шанс следующей покупки равен доле веса в общей сумме.</p><div class="grid">`+
