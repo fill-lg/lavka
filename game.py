@@ -45,6 +45,8 @@ def play(db, p):
         previous = db.execute('SELECT data FROM game').fetchone()[0]
         g = json.loads(previous)
         revision = g.get('revision', 0)
+        if 'revision' in p and (type(p['revision']) is not int or p['revision'] < 0):
+            raise ValueError('revision должна быть целым неотрицательным числом')
         if p.get('revision', revision) != revision:
             raise ValueError('Игра изменилась в другой вкладке. Обновите страницу.')
         if p['action'] == 'undo':
@@ -128,7 +130,9 @@ def play(db, p):
                 g['day'] += 1
             msg = f'Все точки · продаж {sold} · ушли без покупки {missed}'
         elif action == 'rule':
-            s.update(auto=p['auto'] is True, low=number(p['low'], 0, 99),
+            if type(p['auto']) is not bool:
+                raise ValueError('auto должно быть true или false')
+            s.update(auto=p['auto'], low=number(p['low'], 0, 99),
                      batch=number(p['batch'], 1, 999))
             msg = 'Правило сохранено'
         elif action == 'reset':
@@ -173,13 +177,24 @@ def play(db, p):
 
 
 def report(db, p):
-    db.execute('BEGIN')
+    # Reuse a caller-owned transaction without committing its changes.
+    if db.in_transaction:
+        return _report(db, p)
+    with db:
+        db.execute('BEGIN')
+        return _report(db, p)
+
+
+def _report(db, p):
     g = json.loads(db.execute('SELECT data FROM game').fetchone()[0])
     idx = int(p.get('store', 0))
     start, end = int(p.get('start') or 1), int(p.get('end') or g['day'])
-    args = [idx, start, end, '%'+p.get('q','')+'%', p.get('kind','')]
+    page = int(p.get('page', 0))
+    if idx < 0 or start < 1 or end < start or page < 0:
+        raise ValueError('Некорректный диапазон, точка или страница')
+    args = [idx, start, end, p.get('q', '').strip().lower(), p.get('kind', '')]
     where = """ FROM log WHERE store=?1 AND day BETWEEN ?2 AND ?3
-                AND (lower_ru(item || ' ' || kind)) LIKE ?4 AND (?5='' OR kind=?5)"""
+                AND instr(lower_ru(item || ' ' || kind), ?4) > 0 AND (?5='' OR kind=?5)"""
     totals = db.execute("""SELECT count(*) n, coalesce(sum(delta),0) net,
         coalesce(sum(CASE WHEN kind='Продажа' THEN delta ELSE 0 END),0) revenue,
         coalesce(sum(CASE WHEN kind IN ('Поставка','Автозаказ','Развитие')
@@ -187,7 +202,6 @@ def report(db, p):
         coalesce(sum(CASE WHEN kind='Вывод' THEN -delta ELSE 0 END),0) taken,
         coalesce(sum(CASE WHEN kind='Пополнение' THEN delta ELSE 0 END),0) deposited,
         coalesce(sum(CASE WHEN kind='Перевод' THEN delta ELSE 0 END),0) transfers""" + where, args)
-    page = max(0, int(p.get('page',0)))
     rows = db.execute('SELECT *'+where+' ORDER BY id DESC LIMIT 25 OFFSET ?6', args+[25*page])
     saved = db.execute('SELECT label FROM undo').fetchone()
     g.setdefault('revision', 0)

@@ -33,10 +33,10 @@ class Handler(BaseHTTPRequestHandler):
             with closing(connect(DB)) as db:
                 self.send(report(db, dict(parse_qsl(url.query))))
         except (ValueError, OverflowError):
-            self.send({'error':'Проверьте диапазон дней'}, status=400)
+            self.send({'error':'Проверьте номер точки, страницу и диапазон дней'}, status=400)
 
     def do_POST(self):
-        if self.path != '/api' or self.headers.get('Content-Type') != 'application/json':
+        if self.path != '/api' or self.headers.get_content_type() != 'application/json':
             return self.send_error(400)
         try:
             size = int(self.headers['Content-Length'])
@@ -52,5 +52,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    print('http://127.0.0.1:8765')
-    HTTPServer(('127.0.0.1',8765), Handler).serve_forever()
+    port = int(os.environ.get('LAVKA_PORT', 8765))
+    with HTTPServer(('127.0.0.1', port), Handler) as server:
+        print(f'http://127.0.0.1:{server.server_port}', flush=True)
+        server.serve_forever()

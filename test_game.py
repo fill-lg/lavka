@@ -12,9 +12,19 @@ class GameTest(unittest.TestCase):
         return play(self.db, dict(action=action, **args))
 
     def state(self, **args):
-        data = report(self.db, args)
-        self.db.commit()
-        return data
+        return report(self.db, args)
+
+    def test_report_transaction_lifetime(self):
+        self.state()
+        self.state()
+        self.assertFalse(self.db.in_transaction)
+        self.act('sell', item=0)
+        self.db.execute('BEGIN')
+        self.db.execute('DELETE FROM log')
+        self.assertEqual(self.state()['totals']['n'], 0)
+        self.assertTrue(self.db.in_transaction)
+        self.db.rollback()
+        self.assertEqual(self.state()['totals']['n'], 1)
 
     def test_buy_sell_and_reset(self):
         self.act('buy', item=0, qty=5)
