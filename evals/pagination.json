@@ -1,0 +1,32 @@
+[
+  {
+    "view": "items",
+    "page": 100,
+    "page_size": 25,
+    "total": 5000,
+    "bytes": 17387,
+    "median_ms": 4.93
+  },
+  {
+    "view": "items",
+    "q": "шАрФ B09-4",
+    "page_size": 6,
+    "total": 100,
+    "bytes": 4311,
+    "median_ms": 2.08
+  },
+  {
+    "view": "imports",
+    "page_size": 5,
+    "total": 10,
+    "bytes": 694,
+    "median_ms": 0.33
+  },
+  {
+    "view": "events",
+    "page_size": 6,
+    "total": 10,
+    "bytes": 1691,
+    "median_ms": 0.19
+  }
+]
