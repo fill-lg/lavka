@@ -1,0 +1,404 @@
+{
+  "mode": "local",
+  "metrics": {
+    "structure": "30/30",
+    "facts": "30/30",
+    "complete": "30/30",
+    "manual": 6,
+    "errors": 3,
+    "warnings": 3,
+    "changed": 2,
+    "ms": 13350.393,
+    "median_ms": 449.203,
+    "prompt_tokens": 9371,
+    "completion_tokens": 2990,
+    "paid_api_calls": 0
+  },
+  "items": [
+    {
+      "sku": "W00",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 324,
+      "completion_tokens": 103,
+      "ms": 479.21
+    },
+    {
+      "sku": "W01",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 334,
+      "completion_tokens": 107,
+      "ms": 479.537
+    },
+    {
+      "sku": "W02",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 324,
+      "completion_tokens": 103,
+      "ms": 450.838
+    },
+    {
+      "sku": "W03",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 318,
+      "completion_tokens": 101,
+      "ms": 450.228
+    },
+    {
+      "sku": "W04",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 307,
+      "completion_tokens": 97,
+      "ms": 433.979
+    },
+    {
+      "sku": "W05",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 318,
+      "completion_tokens": 101,
+      "ms": 448.457
+    },
+    {
+      "sku": "W06",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": true,
+      "changed": true,
+      "issues": [
+        "warning.features"
+      ],
+      "prompt_tokens": 296,
+      "completion_tokens": 85,
+      "ms": 384.828,
+      "differences": {
+        "description": {
+          "template": "Грелка Лёд · Зимка. Категория — Дом. Сезон — зима.",
+          "local": "Грелка Лёд · Зимка"
+        }
+      }
+    },
+    {
+      "sku": "W07",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 308,
+      "completion_tokens": 97,
+      "ms": 434.875
+    },
+    {
+      "sku": "W08",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": true,
+      "changed": false,
+      "issues": [
+        "error.stock"
+      ],
+      "prompt_tokens": 313,
+      "completion_tokens": 101,
+      "ms": 447.894
+    },
+    {
+      "sku": "W09",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 333,
+      "completion_tokens": 109,
+      "ms": 482.379
+    },
+    {
+      "sku": "W10",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 321,
+      "completion_tokens": 103,
+      "ms": 449.949
+    },
+    {
+      "sku": "W11",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 331,
+      "completion_tokens": 109,
+      "ms": 489.043
+    },
+    {
+      "sku": "W12",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 321,
+      "completion_tokens": 103,
+      "ms": 454.903
+    },
+    {
+      "sku": "W13",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 315,
+      "completion_tokens": 101,
+      "ms": 451.571
+    },
+    {
+      "sku": "W14",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 304,
+      "completion_tokens": 97,
+      "ms": 433.069
+    },
+    {
+      "sku": "W15",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 315,
+      "completion_tokens": 101,
+      "ms": 453.723
+    },
+    {
+      "sku": "W16",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": true,
+      "changed": false,
+      "issues": [
+        "warning.features"
+      ],
+      "prompt_tokens": 296,
+      "completion_tokens": 99,
+      "ms": 438.084
+    },
+    {
+      "sku": "W17",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 305,
+      "completion_tokens": 97,
+      "ms": 439.401
+    },
+    {
+      "sku": "W18",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": true,
+      "changed": false,
+      "issues": [
+        "error.stock"
+      ],
+      "prompt_tokens": 310,
+      "completion_tokens": 101,
+      "ms": 452.178
+    },
+    {
+      "sku": "W19",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 330,
+      "completion_tokens": 109,
+      "ms": 485.125
+    },
+    {
+      "sku": "W20",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 311,
+      "completion_tokens": 101,
+      "ms": 446.361
+    },
+    {
+      "sku": "W21",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 321,
+      "completion_tokens": 103,
+      "ms": 458.565
+    },
+    {
+      "sku": "W22",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 311,
+      "completion_tokens": 101,
+      "ms": 451.52
+    },
+    {
+      "sku": "W23",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 305,
+      "completion_tokens": 97,
+      "ms": 429.976
+    },
+    {
+      "sku": "W24",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 294,
+      "completion_tokens": 93,
+      "ms": 411.993
+    },
+    {
+      "sku": "W25",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 305,
+      "completion_tokens": 97,
+      "ms": 434.931
+    },
+    {
+      "sku": "W26",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": true,
+      "changed": true,
+      "issues": [
+        "warning.features"
+      ],
+      "prompt_tokens": 286,
+      "completion_tokens": 81,
+      "ms": 371.669,
+      "differences": {
+        "description": {
+          "template": "Грелка Иней · Озеро. Категория — Дом. Сезон — зима.",
+          "local": "Грелка Иней · Озеро"
+        }
+      }
+    },
+    {
+      "sku": "W27",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 295,
+      "completion_tokens": 91,
+      "ms": 402.023
+    },
+    {
+      "sku": "W28",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": true,
+      "changed": false,
+      "issues": [
+        "error.stock"
+      ],
+      "prompt_tokens": 300,
+      "completion_tokens": 97,
+      "ms": 439.308
+    },
+    {
+      "sku": "W29",
+      "structure": true,
+      "facts": true,
+      "complete": true,
+      "manual": false,
+      "changed": false,
+      "issues": [],
+      "prompt_tokens": 320,
+      "completion_tokens": 105,
+      "ms": 464.776
+    }
+  ],
+  "cases": {}
+}
