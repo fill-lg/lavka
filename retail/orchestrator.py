@@ -27,6 +27,16 @@ def snapshot(db, budget):
                 **score,
             )
         )
+    seen = set()
+    for item in items:
+        o = item["offer"]
+        key = (o["name"].casefold(), o["brand"].casefold())
+        if key in seen:
+            item["blocked"] = True
+            item["issues"].append(
+                dict(field="title", level="error", message="Повтор названия и бренда")
+            )
+        seen.add(key)
     return dict(
         items=sorted(items, key=lambda i: -i["score"]),
         suppliers=list(suppliers.values()),
@@ -70,6 +80,7 @@ def transition(db, p, items):
         a == "edit"
         and card
         and isinstance(p["card"], dict)
+        and p["card"]
         and len(dump(p["card"])) < 6000
     ):
         state, card = "draft", p["card"]
@@ -100,6 +111,8 @@ def run(path, p):
         db.execute("BEGIN IMMEDIATE")
         rev = db.execute("select coalesce(max(id),0) from events").fetchone()[0]
         a = p["action"]
+        if not isinstance(a, str) or not isinstance(p.get("sku", ""), str):
+            raise ValueError("Команда")
         b = p.get("budget")
         if b is not None and (type(b) is not int or b < 0):
             raise ValueError("Бюджет")

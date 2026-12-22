@@ -1,53 +1,326 @@
-<!doctype html><html lang="ru"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Лавка • Ассортимент</title>
-<style>
-*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:24px;background:#f4f5ef;color:#143b35;font:16px/1.5 system-ui;overflow-wrap:anywhere}header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}a,small{color:#426960}button,input,textarea,select{font:inherit;padding:9px 13px;border:1px solid #cad6cc;border-radius:10px;background:white;color:inherit;max-width:100%}button{cursor:pointer}button:hover,.on{background:#124d42;color:white}article{background:white;border-radius:16px;padding:18px;margin:12px 0;border:1px solid #dde4db}h2,h3,p{margin:6px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}.hero{background:#123e36;color:white;padding:28px}.hero button{background:#d7f493;color:#173c32}strong{font-size:30px;display:block}.bad,#msg{color:#a63a16}pre,textarea{white-space:pre-wrap;width:100%;font-size:14px}nav{margin:20px 0}summary{cursor:pointer}label{display:block;margin:8px 0}b{background:#e5efdb;padding:4px 10px;border-radius:8px}
-</style>
-<header><a href="/">← Лавка</a><h2>AI · Ассортимент</h2><button onclick="resetDemo()">Сброс демо</button></header>
-<nav id="tabs"></nav><div role=status id=msg></div><main id=view></main>
-<script>
-const $=id=>document.getElementById(id),esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),pretty=v=>esc(JSON.stringify(v,null,2))
-let data,tab=0,page=0,q='',filter='',budget=null,selected=''
-const names=['Обзор','Поставщики','Импорт','Ассортимент','Карточки','Витрина','Журнал']
-async function act(action='read',params={},next=tab){
-$('msg').textContent='Загрузка…'
-try{
-let r=await fetch('/api/retail/workflow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,revision:data?.revision,...params})})
-let v=await r.json();if(!r.ok)throw Error(v.error||v.code)
-data=v;$('msg').textContent='';go(next)
-}catch(e){$('msg').textContent=e.message}}
-function resetDemo(){if(confirm('Удалить все данные AI-панели, включая импорт и журнал?'))act('reset',{confirm:true},0)}
-function go(n){tab=n;page=0;q=filter='';render()}
-function deal(i){let name=data.suppliers[i].name;if(confirm('Записать демонстрационное решение для '+name+'?'))act('agreement',{agreement:{name,state:$('s'+i).value,terms:$('t'+i).value,until:$('u'+i).value,proof:$('p'+i).value}})}
-function step(i,a){
-let x=data.items[i];selected=x.offer.sku
-if(['approve','publish','llm','reject'].includes(a)&&!confirm(a==='llm'?'Отправить данные провайдеру? Возможна оплата.':'Подтвердить действие для '+selected+'?'))return
-try{act(a,{sku:selected,...(a==='edit'?{card:JSON.parse($('c'+i).value)}:{})},a==='publish'?5:4)}catch{$('msg').textContent='Исправьте JSON'}}
-function product(x){
-let i=data.items.indexOf(x),o=x.offer,c=x.card,btn=(a,t)=>'<button onclick="step('+i+',\''+a+'\')">'+t+'</button>'
-if(tab===5)return `<article><small>${esc(c.brand)} / ${esc(c.category)}</small><h2>${esc(c.title)}</h2>${esc(c.description)}<p>${esc(c.features.join(', '))}</p><strong>${c.price} ₽</strong>В наличии · ${c.stock} шт.</article>`
-return `<article><small>${esc(o.supplier)} / ${esc(o.sku)} · ${esc(o.source)}</small><h3>${esc(o.name)} · ${o.price} ₽ <b>${x.state}</b></h3>
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Лавка • Ассортимент</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1180px;
+      padding: 24px;
+      background: #f4f5ef;
+      color: #143b35;
+      font: 16px/1.5 system-ui;
+      overflow-wrap: anywhere;
+    }
+    header,
+    nav,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+    }
+    a,
+    small {
+      color: #426960;
+    }
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+      padding: 9px 13px;
+      border: 1px solid #cad6cc;
+      border-radius: 10px;
+      background: white;
+      color: inherit;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover,
+    .on {
+      background: #124d42;
+      color: white;
+    }
+    article {
+      background: white;
+      border-radius: 16px;
+      padding: 18px;
+      margin: 12px 0;
+      border: 1px solid #dde4db;
+    }
+    h2,
+    h3,
+    p {
+      margin: 6px 0 12px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+      gap: 10px;
+    }
+    .hero {
+      background: #123e36;
+      color: white;
+      padding: 28px;
+    }
+    .hero button {
+      background: #d7f493;
+      color: #173c32;
+    }
+    strong {
+      font-size: 30px;
+      display: block;
+    }
+    .bad,
+    #msg {
+      color: #a63a16;
+    }
+    pre,
+    textarea {
+      white-space: pre-wrap;
+      width: 100%;
+      font-size: 14px;
+    }
+    nav {
+      margin: 20px 0;
+    }
+    summary {
+      cursor: pointer;
+    }
+    label {
+      display: block;
+      margin: 8px 0;
+    }
+    b {
+      background: #e5efdb;
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+  </style>
+  <header>
+    <a href="/">← Лавка</a>
+    <h2>AI · Ассортимент</h2>
+    <button onclick="resetDemo()">Сброс демо</button>
+  </header>
+  <nav id="tabs"></nav>
+  <div role="status" id="msg"></div>
+  <main id="view"></main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      esc = (v) =>
+        String(typeof v === "object" ? JSON.stringify(v) : v)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;"),
+      pretty = (v) => esc(JSON.stringify(v, null, 2));
+    let data,
+      tab = 0,
+      page = 0,
+      q = "",
+      filter = "",
+      budget = null,
+      selected = "";
+    const names = [
+      "Обзор",
+      "Поставщики",
+      "Импорт",
+      "Ассортимент",
+      "Карточки",
+      "Витрина",
+      "Журнал",
+    ];
+    async function act(action = "read", params = {}, next = tab) {
+      $("msg").textContent = "Загрузка…";
+      try {
+        let r = await fetch("/api/retail/workflow", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, revision: data?.revision, ...params }),
+        });
+        let v = await r.json();
+        if (!r.ok) throw Error(v.error || v.code);
+        data = v;
+        $("msg").textContent = "";
+        go(next);
+      } catch (e) {
+        $("msg").textContent = e.message;
+      }
+    }
+    function resetDemo() {
+      if (confirm("Удалить все данные AI-панели, включая импорт и журнал?"))
+        act("reset", { confirm: true }, 0);
+    }
+    function go(n) {
+      tab = n;
+      page = 0;
+      q = filter = "";
+      render();
+    }
+    function deal(i) {
+      let name = data.suppliers[i].name;
+      if (confirm("Записать демонстрационное решение для " + name + "?"))
+        act("agreement", {
+          agreement: {
+            name,
+            state: $("s" + i).value,
+            terms: $("t" + i).value,
+            until: $("u" + i).value,
+            proof: $("p" + i).value,
+          },
+        });
+    }
+    function step(i, a) {
+      let x = data.items[i];
+      selected = x.offer.sku;
+      if (
+        ["approve", "publish", "llm", "reject"].includes(a) &&
+        !confirm(
+          a === "llm"
+            ? "Отправить данные провайдеру? Возможна оплата."
+            : "Подтвердить действие для " + selected + "?",
+        )
+      )
+        return;
+      try {
+        act(
+          a,
+          {
+            sku: selected,
+            ...(a === "edit" ? { card: JSON.parse($("c" + i).value) } : {}),
+          },
+          a === "publish" ? 5 : 4,
+        );
+      } catch {
+        $("msg").textContent = "Исправьте JSON";
+      }
+    }
+    function product(x) {
+      let i = data.items.indexOf(x),
+        o = x.offer,
+        c = x.card,
+        btn = (a, t) =>
+          '<button onclick="step(' + i + ",'" + a + "')\">" + t + "</button>";
+      if (tab === 5)
+        return `<article><small>${esc(c.brand)} / ${esc(c.category)}</small><h2>${esc(c.title)}</h2>${esc(c.description)}<p>${esc(c.features.join(", "))}</p><strong>${c.price} ₽</strong>В наличии · ${c.stock} шт.</article>`;
+      return `<article><small>${esc(o.supplier)} / ${esc(o.sku)} · ${esc(o.source)}</small><h3>${esc(o.name)} · ${o.price} ₽ <b>${x.state}</b></h3>
 ${x.score} баллов · Маржа ${x.margin}% · ${o.stock} шт. · ${o.days} дн.
-<p>${Object.entries(x.weights).map(([k,v])=>k+' +'+v).join(' · ')}</p>
-<div class=bad>${x.blocks.join(', ')||''} ${x.issues.map(y=>esc(y.level+' / '+y.field+' — '+y.message)).join(' · ')}</div>
+<p>${Object.entries(x.weights)
+        .map(([k, v]) => k + " +" + v)
+        .join(" · ")}</p>
+<div class=bad>${x.blocks.join(", ") || ""} ${x.issues.map((y) => esc(y.level + " / " + y.field + " — " + y.message)).join(" · ")}</div>
 <details><summary>Источник</summary><pre>${pretty(o)}</pre></details>
-${c?`<p>${esc(c.description)} · ${esc(c.features)}</p><details><summary>Редактор JSON</summary><textarea rows=14 id=c${i}>${pretty(c)}</textarea>${btn('edit','Сохранить черновик')}</details>`:''}
-<div class=row>${x.state==='published'?'':(x.state==='review'?btn('approve','Одобрить')+btn('reject','Отклонить'):x.state==='approved'?btn('publish','Опубликовать'):c?btn('check','Проверить QA'):'')+btn('generate','Создать карточку')+btn('llm','LLM')}</div></article>`}
-function list(){
-let rows=data.items.filter(x=>(tab!==4||x.state!=='new')&&(tab!==5||x.state==='published'&&!x.blocked)&&JSON.stringify(x.offer).toLowerCase().includes(q.toLowerCase())&&(!filter||(filter==='blocked'?x.blocked:x.state===filter))&&(budget===null||tab!==3||x.offer.cost<=budget))
-if(tab===4)rows.sort((a,b)=>Number(b.offer.sku===selected)-Number(a.offer.sku===selected))
-$('list').innerHTML=(rows.length?rows.slice(page*6,page*6+6).map(product).join(''):'Нет позиций')+`<div class=row>${page?'<button onclick="page--;list()">Назад</button>':''}${page+1} / ${Math.max(1,Math.ceil(rows.length/6))}${rows.length>(page+1)*6?'<button onclick="page++;list()">Далее</button>':''}</div>`}
-function render(){
-$('tabs').innerHTML=names.map((n,i)=>`<button class="${i===tab?'on':''}" onclick="go(${i})">${n}</button>`).join('')
-let {items,suppliers,imports,events}=data,count=s=>items.filter(x=>x.state===s&&(s!=='published'||!x.blocked)).length
-let html=''
-if(tab===0)html=`<article class=hero><small style="color:#d7f493">НОЯБРЬ / СИНТЕТИЧЕСКИЕ ДАННЫЕ</small><h1>Зимняя полка</h1><p>Загрузите 3 прайса. Одобрите договор «Снежной линии», затем в ассортименте создайте карточку и пройдите QA.</p><button onclick="act('demo',{},1)">Запустить демо →</button></article><div class=grid>${['Импортировано','На ревью','Одобрено','На витрине','Заблокировано'].map((t,i)=>`<article>${t}<strong>${[items.length,count('review'),count('approved'),count('published'),items.filter(x=>x.blocked).length][i]}</strong></article>`).join('')}</div>`
-if(tab===1)html=suppliers.map((s,i)=>`<article><h2>${esc(s.name)} · ${s.state}</h2>Черновик запроса · Просим подтвердить размещение на демовитрине.
-<label>Условия <input id=t${i} value="${esc(s.terms||'Все SKU поставщика')}"></label><label>Основание <input id=p${i} value="${esc(s.proof||'Демо-протокол '+i)}"></label><input type=date id=u${i} value="${esc(s.until_date||'2035-12-31')}"><select id=s${i}>${['pending','approved','draft','rejected','expired'].map(v=>'<option>'+v+'</option>').join('')}</select> <button onclick="deal(${i})">Записать решение</button><details><summary>История</summary>${events.filter(e=>e.action==='agreement'&&JSON.parse(e.result).name===s.name).map(e=>'<p>'+esc(e.created+' '+e.result)+'</p>').join('')}</details></article>`).join('')
-if(tab===2)html='<article>UTF-8 · CSV или JSON до 256 КБ <input type=file onchange="upload(this)"></article>'+imports.map(x=>'<article><pre>'+pretty(JSON.parse(x.report))+'</pre><details><summary>Прайс</summary><pre>'+esc(x.raw)+'</pre></details></article>').join('')
-if(tab>=3&&tab<=5)html=`<input placeholder="Поиск" oninput="q=this.value;page=0;list()">${tab===5?'':'<select onchange="filter=this.value;page=0;list()"><option value="">Все</option><option>blocked</option><option>review</option><option>approved</option><option>error</option></select>'}${tab===3?'<input type=number min=0 placeholder="Бюджет на 1 шт." value="'+(budget??'')+'" oninput="budget=this.value?+this.value:null;page=0;list()">':''}<div id=list></div>`
-if(tab===6)html=events.map(e=>'<article>'+esc([e.created,e.action,e.target,e.result].join(' · '))+'</article>').join('')
-$('view').innerHTML=html||'Пока пусто. Запустите демо на вкладке «Обзор».'
-if($('list'))list()}
-async function upload(el){let f=el.files[0];if(!f)return;if(f.size>256000){$('msg').textContent='Лимит 256 КБ';return}act('import',{raw:await f.text()})}
-act()
-</script></html>
+${c ? `<p>${esc(c.description)} · ${esc(c.features)}</p><details><summary>Редактор JSON</summary><textarea rows=14 id=c${i}>${pretty(c)}</textarea>${btn("edit", "Сохранить черновик")}</details>` : ""}
+<div class=row>${x.state === "published" ? "" : (x.state === "review" ? btn("approve", "Одобрить") + btn("reject", "Отклонить") : x.state === "approved" ? btn("publish", "Опубликовать") : c ? btn("check", "Проверить QA") : "") + btn("generate", "Создать карточку") + btn("llm", "LLM")}</div></article>`;
+    }
+    function renderRows() {
+      let rows = data.items.filter(
+        (x) =>
+          (tab !== 4 || x.state !== "new") &&
+          (tab !== 5 || (x.state === "published" && !x.blocked)) &&
+          JSON.stringify(x.offer).toLowerCase().includes(q.toLowerCase()) &&
+          (!filter ||
+            (filter === "blocked"
+              ? x.blocked
+              : filter === "pending"
+                ? x.blocks.includes("supplier")
+                : x.state === filter)) &&
+          (budget === null || tab !== 3 || x.offer.cost <= budget),
+      );
+      if (tab === 4)
+        rows.sort(
+          (a, b) =>
+            Number(b.offer.sku === selected) - Number(a.offer.sku === selected),
+        );
+      $("list").innerHTML =
+        (rows.length
+          ? rows
+              .slice(page * 6, page * 6 + 6)
+              .map(product)
+              .join("")
+          : "Нет позиций") +
+        `<div class=row>${page ? '<button onclick="page--;renderRows()">Назад</button>' : ""}${page + 1} / ${Math.max(1, Math.ceil(rows.length / 6))}${rows.length > (page + 1) * 6 ? '<button onclick="page++;renderRows()">Далее</button>' : ""}</div>`;
+    }
+    function render() {
+      $("tabs").innerHTML = names
+        .map(
+          (n, i) =>
+            `<button class="${i === tab ? "on" : ""}" onclick="go(${i})">${n}</button>`,
+        )
+        .join("");
+      let { items, suppliers, imports, events } = data,
+        count = (s) =>
+          items.filter(
+            (x) => x.state === s && (s !== "published" || !x.blocked),
+          ).length;
+      let html = "";
+      if (tab === 0)
+        html = `<article class=hero><small style="color:#d7f493">НОЯБРЬ / СИНТЕТИЧЕСКИЕ ДАННЫЕ</small><h1>Зимняя полка</h1><p>Загрузите 3 прайса. Одобрите договор «Снежной линии», затем в ассортименте создайте карточку и пройдите QA.</p><button onclick="act('demo',{},1)">Запустить демо →</button></article><div class=grid>${["Импортировано", "На ревью", "Одобрено", "На витрине", "Заблокировано"].map((t, i) => `<article>${t}<strong>${[items.length, count("review"), count("approved"), count("published"), items.filter((x) => x.blocked).length][i]}</strong></article>`).join("")}</div>`;
+      if (tab === 1)
+        html = suppliers
+          .map(
+            (
+              s,
+              i,
+            ) => `<article><h2>${esc(s.name)} · ${s.state}</h2>Черновик запроса · Просим подтвердить размещение на демовитрине.
+<label>Условия <input id=t${i} readonly value="${esc(s.terms || "Все SKU поставщика")}"></label><label>Основание <input id=p${i} value="${esc(s.proof || "Демо-протокол " + i)}"></label><input type=date id=u${i} value="${esc(s.until_date || "2035-12-31")}"><select id=s${i}>${["pending", "approved", "draft", "rejected", "expired"].map((v) => "<option>" + v + "</option>").join("")}</select> <button onclick="deal(${i})">Записать решение</button><details><summary>История</summary>${events
+              .filter(
+                (e) =>
+                  e.action === "agreement" &&
+                  JSON.parse(e.result).name === s.name,
+              )
+              .map((e) => "<p>" + esc(e.created + " " + e.result) + "</p>")
+              .join("")}</details></article>`,
+          )
+          .join("");
+      if (tab === 2)
+        html =
+          '<article>UTF-8 · CSV или JSON до 256 КБ <input type=file onchange="upload(this)"></article>' +
+          imports
+            .map(
+              (x) =>
+                "<article><pre>" +
+                pretty(JSON.parse(x.report)) +
+                "</pre><details><summary>Прайс</summary><pre>" +
+                esc(x.raw) +
+                "</pre></details></article>",
+            )
+            .join("");
+      if (tab >= 3 && tab <= 5)
+        html = `<input placeholder="Поиск" oninput="q=this.value;page=0;renderRows()">${tab === 5 ? "" : '<select onchange="filter=this.value;page=0;renderRows()"><option value="">Все</option><option value=pending>Нет соглашения</option><option>blocked</option><option>review</option><option>approved</option><option>error</option></select>'}${tab === 3 ? '<input type=number min=0 placeholder="Бюджет на 1 шт." value="' + (budget ?? "") + '" oninput="budget=this.value?+this.value:null;page=0;renderRows()">' : ""}<div id=list></div>`;
+      if (tab === 6)
+        html = events
+          .map(
+            (e) =>
+              "<article>" +
+              esc([e.created, e.action, e.target, e.result].join(" · ")) +
+              "</article>",
+          )
+          .join("");
+      $("view").innerHTML =
+        html || "Пока пусто. Запустите демо на вкладке «Обзор».";
+      if ($("list")) renderRows();
+    }
+    async function upload(el) {
+      let f = el.files[0];
+      if (!f) return;
+      if (f.size > 256000) {
+        $("msg").textContent = "Лимит 256 КБ";
+        return;
+      }
+      act("import", { raw: await f.text() });
+    }
+    act();
+  </script>
+</html>

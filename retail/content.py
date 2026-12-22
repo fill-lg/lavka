@@ -1,8 +1,13 @@
 import os
 import json
 import re
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 from .intake import dump
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
 
 
 def model(o):
@@ -25,7 +30,7 @@ def model(o):
     )
     if req.type != "https":
         raise ValueError()
-    with urlopen(req, timeout=8) as response:
+    with build_opener(NoRedirect()).open(req, timeout=8) as response:
         return json.loads(response.read(32000))["choices"][0]["message"]["content"]
 
 

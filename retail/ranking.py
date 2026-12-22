@@ -9,6 +9,8 @@ def decide(db, name, state, terms, until, proof):
         for x in (terms, until, proof)
     ):
         raise ValueError("Условия, срок и основание обязательны")
+    if terms != "Все SKU поставщика":
+        raise ValueError("Поддерживается только весь прайс")
     date.fromisoformat(until)
     if not db.execute(
         "UPDATE suppliers SET state=?,terms=?,until_date=?,proof=? WHERE name=?",
@@ -26,7 +28,7 @@ def rank(o, s, budget=None):
     for bad, label in [
         (not valid, "supplier"),
         (not o["stock"], "stock"),
-        (margin < 0, "price"),
+        (o["cost"] > o["price"], "price"),
         (budget is not None and budget < o["cost"], "budget"),
     ]:
         if bad:
