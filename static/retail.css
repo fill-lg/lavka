@@ -866,3 +866,6 @@ dialog .bar button {
     font-size: 21px;
   }
 }
+.scope {
+  margin-top: 12px;
+}

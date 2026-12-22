@@ -470,11 +470,13 @@ function supplier(s, i) {
     <form data-deal="${i}">
       <div class="row">
         <label
-          >Условия<input
-            readonly
-            name="terms"
-            value="${s.terms || "Все SKU поставщика"}"
-        /></label>
+          >Условия<select name="terms">
+            ${options(
+              ["Все SKU поставщика", "Выбранные SKU"].map((v) => [v, v]),
+              s.terms,
+            )}
+          </select></label
+        >
         <label
           >Основание<input
             required
@@ -496,6 +498,16 @@ function supplier(s, i) {
         >
         <button class="primary">Записать решение</button>
       </div>
+      <label class="scope" ${s.terms === "Выбранные SKU" ? "" : "hidden"}
+        >Разрешённые SKU · по одному в строке, до 100
+        <textarea
+          name="codes"
+          rows="3"
+          ${s.terms === "Выбранные SKU" ? "required" : "disabled"}
+        >
+${s.skus.join("\n")}</textarea
+        >
+      </label>
     </form>
     <div class="row">
       <button class="link" data-do="draft">Черновик запроса</button>
@@ -527,6 +539,7 @@ function eventRow(e, i) {
     result = [
       labels[record.state],
       record.terms,
+      record.skus?.join(", "),
       record.proof,
       dateText(record.until),
     ]
@@ -622,7 +635,7 @@ function issues(x) {
       html`<div class="issue ${issue.level}">
         <b>${labels[issue.level]} · ${fields[issue.field] || issue.field}</b> —
         ${issue.message}
-        ${issue.field === "supplier"
+        ${["supplier", "scope"].includes(issue.field)
           ? html`<button class="link" data-do="contract">
               К соглашению →
             </button>`
@@ -975,12 +988,21 @@ document.addEventListener("submit", async (e) => {
   if (form.hasAttribute("data-deal")) {
     const name = data.suppliers[form.dataset.deal].name;
     const agreement = { name, ...Object.fromEntries(new FormData(form)) };
+    if (agreement.terms === "Выбранные SKU") {
+      agreement.skus = agreement.codes
+        .split(/\r?\n/)
+        .map((x) => x.trim())
+        .filter(Boolean);
+    }
+    delete agreement.codes;
     if (
       confirm(
         "Записать решение для «" +
           name +
           "»?\n" +
           labels[agreement.state] +
+          " · " +
+          (agreement.skus?.join(", ") || agreement.terms) +
           " · до " +
           dateText(agreement.until),
       )
@@ -1049,6 +1071,13 @@ document.addEventListener("input", (e) => {
   }
 });
 document.addEventListener("change", (e) => {
+  if (e.target.name === "terms") {
+    const input = e.target.form.elements.codes;
+    input.disabled = e.target.value !== "Выбранные SKU";
+    input.required = !input.disabled;
+    input.closest("label").hidden = input.disabled;
+    if (!input.disabled) input.focus();
+  }
   if (e.target.id === "file") upload(e.target);
   if (e.target.closest("#search") && e.target.tagName === "SELECT") search();
 });

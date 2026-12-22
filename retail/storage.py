@@ -10,7 +10,7 @@ from .errors import Problem
 
 from .indexing import columns, fold, invalid, totals
 
-VERSION = 4
+VERSION = 5
 ACTIONS = (
     "read",
     "reset",
@@ -145,6 +145,12 @@ def _v4(db):
             db.execute("UPDATE cards SET invalid=? WHERE sku=?", (int(blocked), sku))
 
 
+def _v5(db):
+    db.execute("""CREATE TABLE agreement_skus(
+        supplier TEXT NOT NULL REFERENCES suppliers(name), sku TEXT NOT NULL REFERENCES offers(sku),
+        PRIMARY KEY(supplier,sku))""")
+
+
 def schema(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version == VERSION:
@@ -157,7 +163,7 @@ def schema(db):
             raise Problem(
                 "schema_version", "База создана более новой версией Лавки", 503
             )
-        for migrate in (_v1, _v2, _v3, _v4)[version:]:
+        for migrate in (_v1, _v2, _v3, _v4, _v5)[version:]:
             migrate(db)
         db.execute(f"PRAGMA user_version={VERSION}")
 

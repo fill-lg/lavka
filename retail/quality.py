@@ -6,6 +6,7 @@ from .codec import dump
 from .content import copy_options, template
 
 BLOCKS = {
+    "scope": "Соглашение не распространяется на этот SKU",
     "supplier": "Нет действующего одобренного соглашения",
     "stock": "У поставщика нет остатка",
     "price": "Цена ниже закупочной, маржа отрицательная",

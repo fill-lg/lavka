@@ -50,7 +50,15 @@ def apply(db, p, a, b):
     elif a == "reset":
         if p.get("confirm") is not True:
             raise Problem("confirmation", "Подтвердите сброс демо")
-        for t in ("attempts", "imports", "cards", "offers", "suppliers", "events"):
+        for t in (
+            "agreement_skus",
+            "attempts",
+            "imports",
+            "cards",
+            "offers",
+            "suppliers",
+            "events",
+        ):
             db.execute("delete from " + t)
         result = "Данные демо очищены"
     elif a == "import":
@@ -67,7 +75,7 @@ def apply(db, p, a, b):
         result = " · ".join(f"{key} — {n}" for key, n in counts.items())
     elif a == "agreement":
         agreement = p.get("agreement")
-        if not isinstance(agreement, dict) or set(agreement) != {
+        if not isinstance(agreement, dict) or set(agreement) - {"skus"} != {
             "name",
             "state",
             "terms",

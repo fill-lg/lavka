@@ -34,12 +34,16 @@ FILTERS = {
 # 'today' is bound once per snapshot. Only the agreement can expire between writes.
 CATALOG = """WITH joined AS (
     SELECT o.sku,o.data AS offer,o.supplier,o.search_text,o.cost,o.duplicate,o.base_score,
-           s.state AS agreement,s.until_date,(s.state='approved' AND s.until_date>=:today) AS valid,
+           s.state AS agreement,s.until_date,(s.state='approved' AND s.until_date>=:today) AS active,
+           (s.terms='Все SKU поставщика' OR (s.terms='Выбранные SKU' AND EXISTS(
+              SELECT 1 FROM agreement_skus a WHERE a.supplier=o.supplier AND a.sku=o.sku))) AS covered,
            coalesce(c.state,'new') AS state,c.data AS card,
            (o.ineligible OR coalesce(c.invalid,0)) AS invalid
       FROM offers o JOIN suppliers s ON s.name=o.supplier LEFT JOIN cards c USING(sku)
+), scoped AS (
+    SELECT *, (active AND covered) AS valid FROM joined
 ), catalog AS (
-    SELECT *, (invalid OR NOT valid) AS blocked, base_score + 15*valid AS score FROM joined
+    SELECT *, (invalid OR NOT valid) AS blocked, base_score + 15*valid AS score FROM scoped
 )"""
 
 
@@ -101,7 +105,11 @@ def _item(row, today, budget=None):
     card = json.loads(row["card"]) if row["card"] else None
     score = rank(
         offer,
-        {"state": row["agreement"], "until_date": row["until_date"]},
+        {
+            "state": row["agreement"],
+            "until_date": row["until_date"],
+            "covered": row["covered"],
+        },
         budget,
         today,
     )
@@ -223,6 +231,18 @@ def snapshot(db, p):
             args,
             prefix=prefix,
         )
+        for row in rows:
+            row["skus"] = (
+                [
+                    r[0]
+                    for r in db.execute(
+                        "SELECT sku FROM agreement_skus WHERE supplier=? ORDER BY sku",
+                        (row["name"],),
+                    )
+                ]
+                if row["terms"] == "Выбранные SKU"
+                else []
+            )
         return dict(suppliers=rows, pagination=info)
     if view in ("events", "history"):
         where = [
