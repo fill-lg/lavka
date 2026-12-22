@@ -4,6 +4,9 @@ import json
 import re
 from pathlib import Path
 
+from .errors import Problem, loads
+from .storage import schema as schema
+
 FIX = Path(__file__).resolve().parents[1] / "fixtures"
 FIELDS = "supplier sku name category brand cost price currency stock specs season days source".split()
 RU = "поставщик артикул название категория бренд закупка цена валюта остаток характеристики сезон дни источник".split()
@@ -12,19 +15,6 @@ ALIASES = dict(zip(RU, FIELDS))
 
 def dump(x):
     return json.dumps(x, ensure_ascii=False, allow_nan=False)
-
-
-def schema(db):
-    db.executescript("""
-    CREATE TABLE IF NOT EXISTS suppliers(name TEXT PRIMARY KEY, state TEXT DEFAULT 'new',
-      terms TEXT DEFAULT '', until_date TEXT DEFAULT '', proof TEXT DEFAULT '');
-    CREATE TABLE IF NOT EXISTS offers(sku TEXT PRIMARY KEY, data TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS imports(raw TEXT, report TEXT);
-    CREATE TABLE IF NOT EXISTS cards(sku TEXT PRIMARY KEY, state TEXT, data TEXT, issues TEXT);
-    CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,
-      created TEXT DEFAULT CURRENT_TIMESTAMP, action TEXT, target TEXT, result TEXT);
-    PRAGMA user_version=1;
-    """)
 
 
 def normalize(row):
@@ -54,21 +44,26 @@ def normalize(row):
 
 def ingest(db, raw):
     if not isinstance(raw, str) or len(raw.encode()) > 256000:
-        raise ValueError("Лимит 256 КБ")
+        raise Problem("file_size", "Прайс должен быть строкой UTF-8 до 256 КБ")
     data = raw.lstrip("\ufeff").strip()
     if data.startswith("["):
-        rows = json.loads(data)
+        try:
+            rows = loads(data)
+        except (ValueError, RecursionError):
+            raise Problem(
+                "bad_file", "Неверный JSON прайса или повтор ключей"
+            ) from None
     else:
         header = data.partition("\n")[0]
         rows = csv.DictReader(
             io.StringIO(data), delimiter=max(",;\t", key=header.count), strict=True
         )
         if len(set(rows.fieldnames or [])) != len(rows.fieldnames or []):
-            raise ValueError("Повтор заголовков")
+            raise Problem("duplicate_columns", "Повтор заголовков")
     report = []
     for i, row in enumerate(rows, 1):
         if i > 500:
-            raise ValueError("Максимум 500 строк")
+            raise Problem("row_limit", "Максимум 500 строк")
         try:
             item = normalize(row)
         except ValueError as exc:
@@ -86,6 +81,6 @@ def ingest(db, raw):
             status = "Добавлено"
         report.append([i, status, sku])
     if not report:
-        raise ValueError("Нет строк")
+        raise Problem("empty_file", "Нет строк")
     db.execute("INSERT INTO imports VALUES(?,?)", (raw, dump(report)))
     return report

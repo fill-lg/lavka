@@ -1,7 +1,7 @@
 import json
-import sqlite3
-from contextlib import closing
-from .intake import schema, dump, ingest, FIX
+from .intake import dump, ingest, FIX
+from .errors import Problem
+from .storage import ACTIONS, transaction, check_revision, revision, event
 from .ranking import decide, rank
 from .content import generate, model, qa
 
@@ -55,21 +55,17 @@ def transition(db, p, items):
     a = p["action"]
     item = next((i for i in items if i["offer"]["sku"] == p["sku"]), None)
     if not item:
-        raise ValueError("SKU")
+        raise Problem("unknown_sku", "Такого SKU нет в прайсе")
     state, card, o = item["state"], item["card"], item["offer"]
     if state == "published":
         if a == "publish" and not item["blocked"]:
-            return "published"
-        raise ValueError("Опубликовано")
+            return "Уже опубликовано", {"code": "already_published"}
+        raise Problem("immutable", "Опубликованную карточку нельзя изменить")
     if a in ("generate", "llm"):
-        if (
-            a == "llm"
-            and db.execute("select count(*) from events where action='llm'").fetchone()[
-                0
-            ]
-            >= 5
-        ):
-            raise ValueError("Лимит 5")
+        if a == "llm" and db.execute("select calls from workflow").fetchone()[0] >= 5:
+            raise Problem("quota", "Лимит запросов LLM исчерпан", 429)
+        if a == "llm":
+            db.execute("UPDATE workflow SET calls=calls+1")
         try:
             card = generate(o, model if a == "llm" else None)
         except Exception:
@@ -93,7 +89,11 @@ def transition(db, p, items):
     elif a == "publish" and state == "approved" and not item["blocked"]:
         state = "published"
     else:
-        raise ValueError("Проверьте этап, договор и ошибки QA")
+        if item["blocked"]:
+            raise Problem(
+                "blocked", "Проверьте соглашение, остаток, маржу и ошибки карточки"
+            )
+        raise Problem("transition", "Действие недоступно на текущем этапе")
     issues = qa(o, card, item["blocks"]) if card is not None else []
     if state == "review" and any(x["level"] == "error" for x in issues):
         state = "draft"
@@ -101,41 +101,99 @@ def transition(db, p, items):
         "replace into cards values(?,?,?,?)",
         (o["sku"], state, dump(card), dump(issues)),
     )
-    return state + (" · сбой провайдера" if state == "error" else " " + dump(issues))
+    details = {}
+    if state == "error":
+        details.update(level="error", code="provider_error")
+    elif any(x["level"] == "error" for x in issues) and a == "check":
+        details.update(level="error", code="qa_failed")
+    elif issues:
+        details.update(level="warning", code="qa_notice")
+    result = state + (" · сбой провайдера" if state == "error" else " " + dump(issues))
+    return result, details
+
+
+def validate(p):
+    if not isinstance(p, dict) or p.get("action") not in ACTIONS:
+        raise Problem("unknown_action", "Неизвестная команда")
+    a = p["action"]
+    allowed = {"action", "sku", "revision", "budget"}
+    specific = {
+        "import": "raw",
+        "edit": "card",
+        "agreement": "agreement",
+        "reset": "confirm",
+    }
+    if a in specific:
+        allowed.add(specific[a])
+    if set(p) - allowed:
+        raise Problem("unexpected_field", "Неизвестное поле команды")
+    if not isinstance(p.get("sku", ""), str) or len(p.get("sku", "")) > 160:
+        raise Problem("invalid_sku", "Проверьте SKU")
+    b = p.get("budget")
+    if b is not None and (type(b) is not int or not 0 <= b <= 99_999_999):
+        raise Problem(
+            "budget", "Бюджет на единицу должен быть целым числом от 0 до 99 999 999"
+        )
+    return a, b
+
+
+def apply(db, p, a, b):
+    target = ""
+    details = {}
+    if a == "demo":
+        for name in ("0.csv", "1.csv", "home.json"):
+            ingest(db, (FIX / name).read_text(encoding="utf8"))
+        result = "Обработаны три демонстрационных прайса"
+    elif a == "reset":
+        if p.get("confirm") is not True:
+            raise Problem("confirmation", "Подтвердите сброс демо")
+        for t in ("imports", "cards", "offers", "suppliers", "events"):
+            db.execute("delete from " + t)
+        result = "Данные демо очищены"
+    elif a == "import":
+        report = ingest(db, p.get("raw"))
+        counts = {
+            key: sum(row[1] == key for row in report)
+            for key in ("Добавлено", "Повтор", "Конфликт", "Ошибка")
+        }
+        if counts["Ошибка"] or counts["Конфликт"]:
+            details.update(
+                code="import_issues",
+                level="warning" if counts["Добавлено"] else "error",
+            )
+        result = " · ".join(f"{key} — {n}" for key, n in counts.items())
+    elif a == "agreement":
+        agreement = p.get("agreement")
+        if not isinstance(agreement, dict) or set(agreement) != {
+            "name",
+            "state",
+            "terms",
+            "until",
+            "proof",
+        }:
+            raise Problem("agreement_fields", "Проверьте поля соглашения")
+        decide(db, **agreement)
+        target = agreement["name"]
+        result = dump(agreement)
+    else:
+        target = p.get("sku")
+        if not target:
+            raise Problem("missing_sku", "Укажите SKU товара")
+        result, details = transition(db, p, snapshot(db, b)["items"])
+    event(
+        db,
+        a,
+        target,
+        result,
+        change=details.get("code") != "already_published",
+        **details,
+    )
 
 
 def run(path, p):
-    with closing(sqlite3.connect(path)) as db, db:
-        db.row_factory = sqlite3.Row
-        schema(db)
-        db.execute("BEGIN IMMEDIATE")
-        rev = db.execute("select coalesce(max(id),0) from events").fetchone()[0]
-        a = p["action"]
-        if not isinstance(a, str) or not isinstance(p.get("sku", ""), str):
-            raise ValueError("Команда")
-        b = p.get("budget")
-        if b is not None and (type(b) is not int or b < 0):
-            raise ValueError("Бюджет")
+    a, b = validate(p)
+    with transaction(path, write=a != "read") as db:
         if a != "read":
-            if type(p["revision"]) is not int or p["revision"] != rev:
-                raise ValueError("Устарело — обновите страницу")
-            result = "OK"
-            if a == "demo":
-                for f in sorted(FIX.glob("*.*")):
-                    if f.suffix in (".csv", ".json"):
-                        ingest(db, f.read_text(encoding="utf8"))
-            elif a == "reset" and p.get("confirm") is True:
-                for t in ("imports", "cards", "offers", "suppliers", "events"):
-                    db.execute("delete from " + t)
-            elif a == "import":
-                result = str(len(ingest(db, p["raw"]))) + " строк"
-            elif a == "agreement":
-                decide(db, **p["agreement"])
-                result = dump(p["agreement"])
-            else:
-                result = transition(db, p, snapshot(db, b)["items"])
-            rev = db.execute(
-                "insert into events(action,target,result) values(?,?,?)",
-                (a, p.get("sku", ""), result),
-            ).lastrowid
-        return dict(revision=rev, **snapshot(db, b))
+            check_revision(db, p.get("revision"))
+            apply(db, p, a, b)
+        return dict(revision=revision(db), **snapshot(db, b))

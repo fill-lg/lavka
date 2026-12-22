@@ -1,22 +1,29 @@
 from datetime import date
+from .errors import Problem
 
 
 def decide(db, name, state, terms, until, proof):
+    if not isinstance(name, str) or not name.strip() or len(name) > 160:
+        raise Problem("supplier", "Проверьте поставщика")
     if state not in ("draft", "pending", "approved", "rejected", "expired"):
-        raise ValueError("Статус")
+        raise Problem("agreement", "Статус")
     if not all(
         isinstance(x, str) and x.strip() and len(x) <= 300
         for x in (terms, until, proof)
     ):
-        raise ValueError("Условия, срок и основание обязательны")
+        raise Problem("agreement", "Условия, срок и основание обязательны")
     if terms != "Все SKU поставщика":
-        raise ValueError("Поддерживается только весь прайс")
-    date.fromisoformat(until)
+        raise Problem("agreement", "Поддерживается только весь прайс")
+    try:
+        if date.fromisoformat(until).isoformat() != until:
+            raise ValueError()
+    except ValueError:
+        raise Problem("agreement_date", "Нужна календарная дата ГГГГ-ММ-ДД") from None
     if not db.execute(
         "UPDATE suppliers SET state=?,terms=?,until_date=?,proof=? WHERE name=?",
         (state, terms, until, proof, name),
     ).rowcount:
-        raise ValueError("Поставщик")
+        raise Problem("agreement", "Поставщик")
 
 
 def rank(o, s, budget=None):
