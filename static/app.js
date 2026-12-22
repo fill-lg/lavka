@@ -28,6 +28,11 @@ async function load(){
   try{
     const data=await (await fetch('/api?'+params)).json()
     if(request!==version)return
+    if(data.code==='unknown_store' && params.get('store')!=='0'){
+      $('store').value='0'
+      clearFilters()
+      return load()
+    }
     if(data.error)return notify(data.error)
     game=data
     if(!data.stores[+params.get('store')]){

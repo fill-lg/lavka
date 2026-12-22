@@ -4,7 +4,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qsl
-from game import connect, play, report
+from game import UnknownStore, connect, play, report
 
 ROOT = Path(__file__).parent
 DB = os.environ.get('LAVKA_DB', ROOT / 'game.sqlite')
@@ -32,6 +32,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with closing(connect(DB)) as db:
                 self.send(report(db, dict(parse_qsl(url.query))))
+        except UnknownStore as e:
+            self.send({'error':str(e), 'code':'unknown_store'}, status=400)
         except (ValueError, OverflowError):
             self.send({'error':'Проверьте номер точки, страницу и диапазон дней'}, status=400)
 

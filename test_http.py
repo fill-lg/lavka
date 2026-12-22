@@ -56,7 +56,7 @@ class HttpTest(unittest.TestCase):
         with urlopen(self.url, timeout=5) as home:
             self.assertIn('Лавка', home.read().decode())
         self.assertEqual(self.api(command={'action':'sell','item':0,'revision':0})[0], 200)
-        for word, count in [('ХЛЕБ',1), ('хЛеБ',1), ('%',0), ('_',0)]:
+        for word, count in [('ХЛЕБ',1), ('хЛеБ',1), ('Ле',1), ('',1), ('%',0), ('_',0)]:
             status, state = self.api(query={'q':word})
             self.assertEqual((status, state['totals']['n']), (200, count))
         for command in [{'action':'undo','revision':0}, {'action':'undo','revision':True},
@@ -78,3 +78,38 @@ class HttpTest(unittest.TestCase):
         restored = self.api()[1]
         self.assertEqual(restored['stores'][0]['cash'], before['stores'][0]['cash'] - 90)
         self.assertEqual((restored['wallet'], restored['totals']['n'], restored['undo']), (90,1,None))
+
+    def test_bad_commands_leave_everything_unchanged(self):
+        self.assertEqual(self.api(command={'action':'sell','item':0})[0], 200)
+        saved = self.api()[1]
+        cases = [
+            {}, {'action':'bogus'}, {'action':'sell','item':6},
+            {'action':'buy','qty':0,'item':0}, {'action':'buy','qty':1000,'item':0},
+            {'action':'buy','item':5,'qty':999}, {'action':'buy','item':1,'qty':True},
+            {'action':'days','days':31}, {'action':'days','days':0},
+            {'action':'sell','item':0,'store':1}, {'action':'deposit','qty':-1},
+            {'action':'undo','revision':0},
+        ]
+        for command in cases:
+            with self.subTest(command=command):
+                self.assertEqual(self.api(command=command)[0], 400)
+                self.assertEqual(self.api()[1], saved)
+
+    def test_missing_store(self):
+        for number in (-1, 1, 99):
+            with self.subTest(store=number):
+                status, error = self.api(query={'store':number})
+                self.assertEqual((status, error['code']), (400, 'unknown_store'))
+
+    def test_sale_file_restart_and_undo(self):
+        before = self.api()[1]
+        self.assertEqual(self.api(command={'action':'sell','item':0,'revision':0})[0], 200)
+        sale = self.api()[1]
+        self.assertEqual((sale['stores'][0]['cash'], sale['stores'][0]['stock'][0],
+                          sale['totals']['n']), (3050, 4, 1))
+        self.stop()
+        self.start()
+        self.assertEqual(self.api()[1], sale)
+        self.assertEqual(self.api(command={'action':'undo','revision':sale['revision']})[0], 200)
+        restored = self.api()[1]
+        self.assertEqual(restored, {**before, 'revision':sale['revision'] + 1})

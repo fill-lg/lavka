@@ -185,12 +185,18 @@ def report(db, p):
         return _report(db, p)
 
 
+class UnknownStore(ValueError):
+    pass
+
+
 def _report(db, p):
     g = json.loads(db.execute('SELECT data FROM game').fetchone()[0])
     idx = int(p.get('store', 0))
     start, end = int(p.get('start') or 1), int(p.get('end') or g['day'])
     page = int(p.get('page', 0))
-    if idx < 0 or start < 1 or end < start or page < 0:
+    if not 0 <= idx < len(g['stores']):
+        raise UnknownStore('Точка не существует')
+    if start < 1 or end < start or page < 0:
         raise ValueError('Некорректный диапазон, точка или страница')
     args = [idx, start, end, p.get('q', '').strip().lower(), p.get('kind', '')]
     where = """ FROM log WHERE store=?1 AND day BETWEEN ?2 AND ?3
