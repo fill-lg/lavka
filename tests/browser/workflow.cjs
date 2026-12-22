@@ -44,8 +44,14 @@ async function pages({ page: p, url, context, restart }) {
   await click(p, "Проверить QA");
   assert.equal(await by(p, "Одобрить").count(), 0);
   await click(p, "К соглашению →");
+  await p.locator("select[name=terms]").first().selectOption("Выбранные SKU");
+  await p.locator("textarea[name=codes]").first().fill("W00");
   await p.locator("select[name=state]").first().selectOption("approved");
   await click(p, "Записать решение");
+  assert.equal(
+    await p.locator("textarea[name=codes]").first().inputValue(),
+    "W00",
+  );
   await click(p, "История решений");
   assert.match(await p.locator("#results").innerText(), /Одобрено/);
   await click(p, "Карточки");
@@ -89,22 +95,38 @@ async function pages({ page: p, url, context, restart }) {
   await click(p, "Витрина");
   assert.equal(await p.locator(".store-item").count(), 0);
   await click(p, "Импорт");
-  await p
-    .locator("#file")
-    .setInputFiles({
-      name: "sample.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(
-        JSON.stringify([
-          { ...sources[0], sku: "ZZ", name: '<img onerror="alert(1)" src=x>' },
-          {},
-        ]),
-      ),
-    });
+  await p.locator("#file").setInputFiles({
+    name: "sample.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify([
+        { ...sources[0], sku: "ZZ", name: '<img onerror="alert(1)" src=x>' },
+        {},
+      ]),
+    ),
+  });
   await click(p, "Импортировать");
   await p.locator("#modal table").waitFor();
   assert.match(await p.locator("#modal").innerText(), /Ошибка/);
   assert.equal(await p.locator("img").count(), 0);
+  await click(p, "Закрыть");
+  await p
+    .locator("#file")
+    .setInputFiles({
+      name: "broken.json",
+      mimeType: "application/json",
+      buffer: Buffer.from("["),
+    });
+  await click(p, "Импортировать");
+  await p
+    .locator("#status")
+    .getByText(/Неверный JSON/)
+    .waitFor();
+  assert.equal(await p.locator("dialog[open]").count(), 0);
+  await click(p, "Журнал");
+  await click(p, "Открыть прайс");
+  await p.locator("#modal table").waitFor();
+  assert.match(await p.locator("#modal").innerText(), /ZZ/);
   await click(p, "Закрыть");
   await click(p, "Ассортимент");
   await search(p, "ZZ", "1–1 из 1");
@@ -164,7 +186,51 @@ async function mobile({ page: p, url }) {
   }
   console.log("PASS responsive: 7 sections × 4 widths");
 }
+async function game({ page: p, url, restart }) {
+  await p.goto(url);
+  await by(p, "Управление").click();
+  await p.locator("#auto").check();
+  await p.locator("#low").fill("5");
+  await p.locator("#batch").fill("5");
+  await by(p, "Сохранить").click();
+  await p
+    .locator("#traffic")
+    .getByText(/автозаказ вкл/)
+    .waitFor({ state: "attached" });
+  await by(p, "Магазин").click();
+  await by(p, "Продать 1").click();
+  await p
+    .locator("aside")
+    .getByText(/автозаказов 1/)
+    .waitFor();
+  await by(p, "Операции").click();
+  await p.locator("#rows").getByText("Автозаказ", { exact: true }).waitFor();
+  await by(p, "Магазин").click();
+  const before = await p.locator("#stats").innerText();
+  const stock = await p.locator("#goods").innerText();
+  await by(p, "+30").click();
+  await p
+    .locator("#day")
+    .getByText(/День 31/)
+    .waitFor();
+  await p.goto(await restart());
+  await p
+    .locator("#day")
+    .getByText(/День 31/)
+    .waitFor();
+  await p.locator("#undo").click();
+  await p
+    .locator("#day")
+    .getByText(/День 1$/)
+    .waitFor();
+  assert.equal(await p.locator("#stats").innerText(), before);
+  assert.equal(await p.locator("#goods").innerText(), stock);
+  console.log(
+    "PASS game in Chromium: sale, automatic reorder, 30 days, restart and undo",
+  );
+}
 async function all() {
+  await run(game);
   await run(pages);
   await run(login, { RETAIL_PASSWORD: "test-access-browser" });
   await run(mobile);

@@ -559,6 +559,13 @@ function eventRow(e, i) {
     </div>
     <div>
       ${badge(e.level, e.code === "started" ? "Запрос" : null)}
+      ${e.action === "import" &&
+      e.status === 200 &&
+      /^[1-9][0-9]*$/.test(e.target)
+        ? html`<button class="link" data-do="audit-report">
+            Открыть прайс
+          </button>`
+        : ""}
       ${e.level === "error" &&
       e.target &&
       ["generate", "llm", "edit", "approve", "check", "publish"].includes(
@@ -1134,6 +1141,8 @@ document.addEventListener("click", async (e) => {
           query.view === "history" ? { supplier: query.supplier } : {},
         ),
       );
+    case "audit-report":
+      return detail(Number(data.events[i].target));
     case "report":
       return detail(data.imports[i].id);
     case "history":

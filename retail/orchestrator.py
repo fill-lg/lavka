@@ -63,6 +63,7 @@ def apply(db, p, a, b):
         result = "Данные демо очищены"
     elif a == "import":
         report = ingest(db, p.get("raw"))
+        target = str(db.execute("SELECT last_insert_rowid()").fetchone()[0])
         counts = {
             key: sum(row[1] == key for row in report)
             for key in ("Добавлено", "Повтор", "Конфликт", "Ошибка")

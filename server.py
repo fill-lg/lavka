@@ -33,6 +33,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(data)))
+        if status == 405:
+            self.send_header("Allow", "POST")
         if self.path.startswith(("/retail", "/api/retail/")):
             self.send_header(
                 "Content-Security-Policy",
@@ -45,6 +47,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(data)
+
+    def unsupported(self):
+        if self.path.startswith("/api/retail/"):
+            return handle(self, str(DB) + ".retail.sqlite")
+        return self.send_error(501)
+
+    do_PATCH = do_DELETE = do_PUT = do_OPTIONS = unsupported
 
     def do_GET(self):
         if self.path.startswith("/api/retail/"):

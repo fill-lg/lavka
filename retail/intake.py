@@ -1,10 +1,11 @@
 import csv
 import io
+from itertools import islice
 import json
 import re
 from pathlib import Path
 
-from .codec import dump as dump, loads
+from .codec import dump as dump
 from .errors import Problem
 from .indexing import columns, totals
 from .storage import schema as schema
@@ -13,30 +14,116 @@ FIX = Path(__file__).resolve().parents[1] / "fixtures"
 FIELDS = "supplier sku name category brand cost price currency stock specs season days source".split()
 RU = "поставщик артикул название категория бренд закупка цена валюта остаток характеристики сезон дни источник".split()
 ALIASES = dict(zip(RU, FIELDS))
+ALIASES.update(
+    {
+        "vendor": "supplier",
+        "product_name": "name",
+        "наименование": "name",
+        "purchase_price": "cost",
+        "закупочная цена": "cost",
+        "цена закупки": "cost",
+        "retail_price": "price",
+        "ррц": "price",
+        "розничная цена": "price",
+        "qty": "stock",
+        "наличие": "stock",
+        "attributes": "specs",
+        "параметры": "specs",
+        "seasonality": "season",
+        "сезонность": "season",
+        "lead_time_days": "days",
+        "срок поставки": "days",
+        "срок поставки, дней": "days",
+        "source_url": "source",
+        "ссылка": "source",
+    }
+)
+
+
+def _json_row(pairs):
+    # Reject repeated fields in this record, without losing other valid rows.
+    row = dict(pairs)
+    return row if len(row) == len(pairs) else None
+
+
+def _column(key):
+    key = str(key).strip().casefold()
+    return ALIASES.get(key, key)
+
+
+def _records(data):
+    if data.startswith("["):
+        try:
+            return json.loads(
+                data, object_pairs_hook=_json_row, parse_constant=lambda _: object()
+            )
+        except (ValueError, RecursionError):
+            raise Problem(
+                "bad_file", "Неверный JSON прайса. Ожидается массив товаров."
+            ) from None
+    if not data:
+        raise Problem("empty_file", "Прайс пуст")
+    header = data.splitlines()[0]
+    reader = csv.DictReader(
+        io.StringIO(data, newline=""),
+        delimiter=max(",;\t", key=header.count),
+        strict=True,
+    )
+    names = [_column(name) for name in reader.fieldnames or []]
+    if len(set(names)) != len(names):
+        raise Problem(
+            "duplicate_columns", "Повтор заголовков или две колонки для одного поля"
+        )
+    if set(names) - set(FIELDS) or not set(FIELDS) - {"specs"} <= set(names):
+        raise Problem(
+            "columns", "Проверьте заголовки CSV, разделитель и обязательные колонки"
+        )
+    return reader
 
 
 def normalize(row):
     if not isinstance(row, dict):
-        raise ValueError("Ожидается объект")
+        raise ValueError("Нужен объект без повторных ключей")
     out = {}
     for key, value in row.items():
-        key = str(key).strip().lower()
-        field = ALIASES.get(key, key)
+        field = _column(key)
         if field in out or field not in FIELDS:
-            raise ValueError("Конфликт колонок: " + field[:50])
-        if type(value) not in (str, int) or len(str(value)) > 160:
-            raise ValueError(field)
-        out[field] = str(value).strip()
+            raise ValueError("Лишняя или повторяющаяся колонка")
+        if field == "specs" and value is None:
+            value = ""
+        if field in ("price", "cost") and (
+            type(value) not in (str, int) or not str(value).strip()
+        ):
+            raise ValueError(field + " — маржа неизвестна, проверьте цену")
+        if type(value) not in (str, int) or (
+            type(value) is int
+            and field not in ("price", "cost", "stock", "days", "sku")
+        ):
+            raise ValueError(field + " — неверный тип")
+        value = str(value).strip()
+        if len(value) > 160 or not value.isprintable():
+            raise ValueError(field + " — проверьте длину и управляющие символы")
+        out[field] = value
     out.setdefault("specs", "")
     for k in FIELDS:
         if k != "specs" and not out.get(k):
-            raise ValueError(k)
+            reason = (
+                "маржа неизвестна, нет цены"
+                if k in ("price", "cost")
+                else "обязательное поле"
+            )
+            raise ValueError(f"{k} — {reason}")
     for k in ("price", "cost", "stock", "days"):
         if not re.fullmatch("[0-9]{1,8}", out[k]):
-            raise ValueError(k)
+            reason = (
+                "маржа неизвестна, нужна целая цена"
+                if k in ("price", "cost")
+                else "нужно целое неотрицательное число"
+            )
+            raise ValueError(f"{k} — {reason}")
         out[k] = int(out[k])
     if not out["price"] or not out["cost"] or out["currency"] != "RUB":
-        raise ValueError("Нужны положительные цены в целых RUB")
+        raise ValueError("Маржа неизвестна. Нужны положительные цены в целых RUB")
     return out
 
 
@@ -44,24 +131,14 @@ def ingest(db, raw):
     if not isinstance(raw, str) or len(raw.encode()) > 256000:
         raise Problem("file_size", "Прайс должен быть строкой UTF-8 до 256 КБ")
     data = raw.lstrip("\ufeff").strip()
-    if data.startswith("["):
-        try:
-            rows = loads(data)
-        except (ValueError, RecursionError):
-            raise Problem(
-                "bad_file", "Неверный JSON прайса или повтор ключей"
-            ) from None
-    else:
-        header = data.partition("\n")[0]
-        rows = csv.DictReader(
-            io.StringIO(data), delimiter=max(",;\t", key=header.count), strict=True
-        )
-        if len(set(rows.fieldnames or [])) != len(rows.fieldnames or []):
-            raise Problem("duplicate_columns", "Повтор заголовков")
+    try:
+        rows = list(islice(_records(data), 501))
+    except csv.Error:
+        raise Problem("bad_csv", "Проверьте кавычки и длину полей в CSV") from None
+    if len(rows) > 500:
+        raise Problem("row_limit", "Максимум 500 строк")
     report = []
     for i, row in enumerate(rows, 1):
-        if i > 500:
-            raise Problem("row_limit", "Максимум 500 строк")
         try:
             item = normalize(row)
         except ValueError as exc:
