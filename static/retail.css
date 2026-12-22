@@ -869,3 +869,27 @@ dialog .bar button {
 .scope {
   margin-top: 12px;
 }
+.illustration .icon:first-child {
+  color: #8bd6c2;
+}
+.illustration .icon:nth-child(2) {
+  color: #f98358;
+}
+.illustration .icon:last-child {
+  color: #ee7950;
+}
+.swatch {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  color: #e78954;
+}
+.swatch.blue {
+  color: #659edf;
+}
+.swatch.gray {
+  color: #a7b2b4;
+}
+.swatch.white {
+  color: #fffefa;
+}

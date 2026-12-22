@@ -13,7 +13,7 @@ PARAMS = {"view", "page", "page_size", "q", "filter", "focus", "supplier", "impo
 STATES = ("draft", "review", "approved", "rejected", "published", "error")
 FILTERS = {
     "overview": (),
-    "items": ("new", "pending", "blocked", "ready", *STATES),
+    "items": ("new", "pending", "prospects", "blocked", "ready", *STATES),
     "cards": ("pending", "blocked", "ready", *STATES),
     "store": (),
     "suppliers": ("new", "draft", "pending", "approved", "rejected", "expired"),
@@ -162,9 +162,12 @@ def _products(db, p, bindings, today):
         criteria.append("state='published' AND NOT blocked")
     if selected:
         criteria.append(
-            {"ready": "NOT blocked", "blocked": "blocked", "pending": "NOT valid"}.get(
-                selected, "state=:filter"
-            )
+            {
+                "ready": "NOT blocked",
+                "blocked": "blocked",
+                "pending": "NOT valid",
+                "prospects": "NOT valid AND NOT invalid",
+            }.get(selected, "state=:filter")
         )
     info, rows = _page(
         db,

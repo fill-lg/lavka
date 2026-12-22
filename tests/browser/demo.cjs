@@ -6,14 +6,25 @@ async function demo({ page, url }) {
   await by(page, "Запустить демо →").waitFor();
   await capture(page, "01-start");
   await click(page, "Запустить демо →");
+  await click(page, "Импорт");
+  await page.getByRole("button", { name: "Посмотреть отчёт" }).last().click();
+  await page.locator("#modal table").waitFor();
+  assert.match(await page.locator("#modal table").innerText(), /W00/);
+  await capture(page, "01b-prices");
+  await click(page, "Закрыть");
+  await click(page, "Поставщики");
   const first = page.locator(".supplier").first();
   await first.locator("[name=state]").selectOption("approved");
   assert.match(await first.innerText(), /Снежная линия/);
-  await capture(page, "02-supplier");
   await click(page, "Записать решение");
   await first.locator(".badge.approved").waitFor();
+  await capture(page, "02-supplier");
   await click(page, "Ассортимент");
   await page.locator(".product summary").first().click();
+  await page
+    .locator(".product")
+    .first()
+    .evaluate((element) => element.scrollIntoView({ block: "start" }));
   await capture(page, "03-items");
   await page.locator(".product summary").first().click();
   await click(page, "Создать карточку");

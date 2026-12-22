@@ -11,6 +11,7 @@ from game import UnknownStore, connect, play, report
 ROOT = Path(__file__).parent
 DB = os.environ.get("LAVKA_DB", ROOT / "game.sqlite")
 FILES = {
+    "/retail-view.js": ("retail-view.js", "text/javascript"),
     "/retail.js": ("retail.js", "text/javascript"),
     "/retail.css": ("retail.css", "text/css"),
     "/retail-icons.svg": ("retail-icons.svg", "image/svg+xml"),
