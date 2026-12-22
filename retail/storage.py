@@ -5,11 +5,12 @@ import sqlite3
 import sys
 from contextlib import closing, contextmanager
 
+from .content import template
 from .errors import Problem
 
 from .indexing import columns, fold, invalid, totals
 
-VERSION = 3
+VERSION = 4
 ACTIONS = (
     "read",
     "reset",
@@ -110,6 +111,40 @@ def _v3(db):
     db.execute("DROP TABLE old_imports")
 
 
+def _v4(db):
+    db.execute("""CREATE TABLE attempts(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, sku TEXT NOT NULL, provider TEXT NOT NULL,
+        started TEXT DEFAULT CURRENT_TIMESTAMP, finished TEXT, revision INTEGER NOT NULL,
+        outcome TEXT NOT NULL DEFAULT 'running', elapsed_ms INTEGER, prompt_tokens INTEGER,
+        completion_tokens INTEGER)""")
+    db.execute("CREATE INDEX attempts_by_sku ON attempts(sku,id)")
+    db.execute("""CREATE UNIQUE INDEX one_flight ON attempts(sku,revision)
+        WHERE outcome='running'""")
+    # Rules for source safety and allowed text evolved. Refresh their cached flags.
+    for (
+        sku,
+        raw,
+        card,
+        state,
+    ) in db.execute("""SELECT o.sku,o.data,c.data,c.state FROM offers o
+            LEFT JOIN cards c USING(sku)"""):
+        offer = json.loads(raw)
+        unsafe = (
+            invalid(offer, template(offer))
+            or not offer["stock"]
+            or offer["cost"] > offer["price"]
+        )
+        db.execute(
+            "UPDATE offers SET ineligible=(duplicate OR ?) WHERE sku=?",
+            (int(unsafe), sku),
+        )
+        if state:
+            blocked = (
+                state == "error" or not card or invalid(offer, json.loads(card) or {})
+            )
+            db.execute("UPDATE cards SET invalid=? WHERE sku=?", (int(blocked), sku))
+
+
 def schema(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version == VERSION:
@@ -122,7 +157,7 @@ def schema(db):
             raise Problem(
                 "schema_version", "База создана более новой версией Лавки", 503
             )
-        for migrate in (_v1, _v2, _v3)[version:]:
+        for migrate in (_v1, _v2, _v3, _v4)[version:]:
             migrate(db)
         db.execute(f"PRAGMA user_version={VERSION}")
 

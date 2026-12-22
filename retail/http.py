@@ -6,6 +6,7 @@ import sqlite3
 from .codec import loads
 from .errors import Problem
 from .orchestrator import run
+from .providers import endpoint
 from .storage import event, record_failure, transaction
 
 MAX_BODY = 600_000
@@ -101,6 +102,10 @@ def handle(handler, path):
         else:
             handler.server.access.require(handler.headers)
             command = read_json(handler)
+            if command.get("action") == "llm":
+                if command.get("confirm") is not True:
+                    raise Problem("confirmation", "Подтвердите обращение к модели")
+                endpoint()
             response = run(path, command)
             response["protected"] = handler.server.access.protected
     except Problem as exc:
@@ -112,6 +117,6 @@ def handle(handler, path):
             "database", "База временно недоступна. Повторите запрос.", 503
         )
     else:
-        return handler.send(response)
+        return handler.send(response, status=response.get("status", 200))
     event_id = record_failure(path, problem, command)
     return handler.send(dict(problem.body(), event_id=event_id), status=problem.status)

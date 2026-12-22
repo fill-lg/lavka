@@ -3,7 +3,8 @@ import sqlite3
 import time
 from pathlib import Path
 from retail.intake import ingest, schema, FIX
-from retail.content import generate, qa
+from retail.content import generate
+from retail.quality import qa
 from retail.ranking import rank
 
 start = time.perf_counter()

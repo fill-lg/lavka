@@ -4,7 +4,8 @@ from collections import Counter
 from unicodedata import normalize
 
 from .codec import dump
-from .content import qa, template
+from .content import template
+from .quality import qa
 from .ranking import rank
 
 

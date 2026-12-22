@@ -3,7 +3,8 @@
 import json
 from datetime import date
 
-from .content import qa, template
+from .content import template
+from .quality import qa
 from .errors import Problem
 from .indexing import fold
 from .ranking import rank
@@ -119,6 +120,7 @@ def _item(row, today, budget=None):
         )
     return dict(
         offer=offer,
+        duplicate=bool(row["duplicate"]),
         card=card,
         state=row["state"],
         issues=issues,
