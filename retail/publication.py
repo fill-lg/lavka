@@ -1,6 +1,7 @@
 """Card transitions. All callers hold a transaction and a freshly checked revision."""
 
 from .codec import dump
+from .content import template
 from .errors import Problem
 from .indexing import invalid
 from .quality import qa
@@ -40,6 +41,15 @@ def transition(db, p, item, generated=None):
             raise Problem(
                 "edit_fields", "Нужен непустой объект карточки до 6000 символов"
             )
+        reference = template(o)
+        for key, value in candidate.items():
+            if (
+                key not in reference
+                or type(value) is not type(reference[key])
+                or isinstance(value, list)
+                and not all(isinstance(v, str) for v in value)
+            ):
+                raise Problem("edit_schema", "Проверьте состав и типы полей карточки")
         state, card = "draft", candidate
     elif action == "reject" and card:
         state = "rejected"

@@ -3,7 +3,7 @@
 import json
 from datetime import date
 
-from .content import template
+from .content import copy_options, template
 from .quality import qa
 from .errors import Problem
 from .indexing import fold
@@ -168,6 +168,10 @@ def _products(db, p, bindings, today):
         prefix=CATALOG,
     )
     items = [_item(row, today) for row in rows]
+    if view == "cards":
+        for item in items:
+            item["options"] = copy_options(item["offer"])
+            item["template"] = template(item["offer"])
     if view == "store":
         items = [
             {"card": item["card"], "state": "published"}

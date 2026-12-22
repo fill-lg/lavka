@@ -11,6 +11,9 @@ from game import UnknownStore, connect, play, report
 ROOT = Path(__file__).parent
 DB = os.environ.get("LAVKA_DB", ROOT / "game.sqlite")
 FILES = {
+    "/retail.js": ("retail.js", "text/javascript"),
+    "/retail.css": ("retail.css", "text/css"),
+    "/retail-icons.svg": ("retail-icons.svg", "image/svg+xml"),
     "/retail": ("retail.html", "text/html"),
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
@@ -31,6 +34,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(data)))
         if self.path.startswith(("/retail", "/api/retail/")):
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+                "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            )
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
