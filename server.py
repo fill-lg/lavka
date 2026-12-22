@@ -1,3 +1,4 @@
+from retail.access import Access
 from retail.http import handle
 import json
 import os
@@ -29,6 +30,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(data)))
+        if self.path.startswith(("/retail", "/api/retail/")):
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(data)
 
@@ -72,5 +78,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("LAVKA_PORT", 8765))
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        server.access = Access(os.environ.get("RETAIL_PASSWORD"))
         print(f"http://127.0.0.1:{server.server_port}", flush=True)
         server.serve_forever()

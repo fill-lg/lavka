@@ -6,10 +6,11 @@ import sqlite3
 from .codec import loads
 from .errors import Problem
 from .orchestrator import run
-from .storage import record_failure
+from .storage import event, record_failure, transaction
 
 MAX_BODY = 600_000
 WORKFLOW = "/api/retail/workflow"
+SESSION = "/api/retail/session"
 
 
 def check_origin(handler):
@@ -31,7 +32,7 @@ def check_origin(handler):
         )
 
 
-def read_json(handler):
+def read_json(handler, limit=MAX_BODY):
     headers = handler.headers
     if (
         headers.get("Transfer-Encoding")
@@ -46,8 +47,8 @@ def read_json(handler):
         or not int(length)
     ):
         raise Problem("length", "Некорректная длина запроса")
-    if int(length) > MAX_BODY:
-        raise Problem("body_limit", "Запрос превышает 600 КБ", 413)
+    if int(length) > limit:
+        raise Problem("body_limit", "Превышен лимит размера запроса", 413)
     if (
         headers.get_content_type() != "application/json"
         or len(headers.get_all("Content-Type", [])) != 1
@@ -70,16 +71,38 @@ def read_json(handler):
         raise Problem("request_timeout", "Истекло время чтения запроса", 408) from None
 
 
+def session(handler, path):
+    data = read_json(handler, 4096)
+    access = handler.server.access
+    if data == {"action": "logout"}:
+        access.require(handler.headers, logout=True)
+        result = {"ok": True}
+        message = "Выход из панели"
+    elif set(data) == {"action", "password"} and data["action"] == "login":
+        result = {"token": access.login(data["password"])}
+        message = "Вход в панель"
+    else:
+        raise Problem("session_request", "Проверьте запрос входа")
+    with transaction(path, write=True) as db:
+        event(db, "session", "", message)
+    return result
+
+
 def handle(handler, path):
     command = None
     try:
         check_origin(handler)
-        if handler.path != WORKFLOW:
+        if handler.path not in (WORKFLOW, SESSION):
             raise Problem("route", "Неизвестный маршрут панели", 404)
         if handler.command != "POST":
             raise Problem("method", "Используйте POST", 405)
-        command = read_json(handler)
-        response = run(path, command)
+        if handler.path == SESSION:
+            response = session(handler, path)
+        else:
+            handler.server.access.require(handler.headers)
+            command = read_json(handler)
+            response = run(path, command)
+            response["protected"] = handler.server.access.protected
     except Problem as exc:
         problem = exc
     except (csv.Error, ValueError, KeyError, TypeError, RecursionError, OverflowError):
