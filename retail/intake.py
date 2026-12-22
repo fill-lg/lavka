@@ -4,17 +4,15 @@ import json
 import re
 from pathlib import Path
 
-from .errors import Problem, loads
+from .codec import dump as dump, loads
+from .errors import Problem
+from .indexing import columns, totals
 from .storage import schema as schema
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures"
 FIELDS = "supplier sku name category brand cost price currency stock specs season days source".split()
 RU = "поставщик артикул название категория бренд закупка цена валюта остаток характеристики сезон дни источник".split()
 ALIASES = dict(zip(RU, FIELDS))
-
-
-def dump(x):
-    return json.dumps(x, ensure_ascii=False, allow_nan=False)
 
 
 def normalize(row):
@@ -77,10 +75,18 @@ def ingest(db, raw):
             db.execute(
                 "INSERT OR IGNORE INTO suppliers(name) VALUES(?)", (item["supplier"],)
             )
-            db.execute("INSERT INTO offers VALUES(?,?)", (sku, dump(item)))
+            db.execute(
+                """INSERT INTO offers(sku,data,supplier,identity_key,search_text,cost,base_score,ineligible,duplicate)
+                VALUES(?,?,?,?,?,?,?,?,?)""",
+                (sku, dump(item), *columns(db, item)),
+            )
             status = "Добавлено"
         report.append([i, status, sku])
     if not report:
         raise Problem("empty_file", "Нет строк")
-    db.execute("INSERT INTO imports VALUES(?,?)", (raw, dump(report)))
+    db.execute(
+        """INSERT INTO imports(raw,report,added,repeats,conflicts,failed)
+        VALUES(?,?,?,?,?,?)""",
+        (raw, dump(report), *totals(report)),
+    )
     return report

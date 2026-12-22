@@ -26,10 +26,10 @@ def decide(db, name, state, terms, until, proof):
         raise Problem("agreement", "Поставщик")
 
 
-def rank(o, s, budget=None):
+def rank(o, s, budget=None, today=None):
     margin = round(100 * (o["price"] - o["cost"]) / o["price"], 2)
-    valid = (
-        s["state"] == "approved" and date.fromisoformat(s["until_date"]) >= date.today()
+    valid = s["state"] == "approved" and date.fromisoformat(s["until_date"]) >= (
+        today or date.today()
     )
     blocks = []
     for bad, label in [

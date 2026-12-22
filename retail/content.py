@@ -2,7 +2,7 @@ import os
 import json
 import re
 from urllib.request import Request, HTTPRedirectHandler, build_opener
-from .intake import dump
+from .codec import dump
 
 
 class NoRedirect(HTTPRedirectHandler):

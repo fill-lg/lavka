@@ -7,7 +7,9 @@ from contextlib import closing, contextmanager
 
 from .errors import Problem
 
-VERSION = 2
+from .indexing import columns, fold, invalid, totals
+
+VERSION = 3
 ACTIONS = (
     "read",
     "reset",
@@ -61,6 +63,53 @@ def _v2(db):
     db.execute("CREATE INDEX event_target ON events(action, target, id)")
 
 
+def _v3(db):
+    for definition in (
+        "supplier TEXT",
+        "identity_key TEXT",
+        "search_text TEXT",
+        "cost INTEGER",
+        "base_score INTEGER",
+        "ineligible INTEGER",
+        "duplicate INTEGER",
+    ):
+        db.execute("ALTER TABLE offers ADD COLUMN " + definition)
+    db.execute("CREATE INDEX offer_identity ON offers(identity_key)")
+    db.execute("CREATE INDEX offer_supplier ON offers(supplier)")
+    db.execute("CREATE INDEX offer_cost ON offers(cost)")
+    db.execute("ALTER TABLE cards ADD COLUMN invalid INTEGER NOT NULL DEFAULT 0")
+    db.execute("CREATE INDEX card_state ON cards(state)")
+    # Existing published SKUs retain priority when v1 contains duplicates.
+    for (
+        sku,
+        raw,
+        card,
+        state,
+    ) in db.execute("""SELECT o.sku,o.data,c.data,c.state FROM offers o
+        LEFT JOIN cards c USING(sku) ORDER BY CASE WHEN c.state='published' THEN 0 ELSE 1 END,o.sku"""):
+        offer = json.loads(raw)
+        db.execute(
+            """UPDATE offers SET supplier=?,identity_key=?,search_text=?,cost=?,
+            base_score=?,ineligible=?,duplicate=? WHERE sku=?""",
+            (*columns(db, offer), sku),
+        )
+        if state:
+            blocked = (
+                state == "error" or not card or invalid(offer, json.loads(card) or {})
+            )
+            db.execute("UPDATE cards SET invalid=? WHERE sku=?", (int(blocked), sku))
+    db.execute("ALTER TABLE imports RENAME TO old_imports")
+    db.execute("""CREATE TABLE imports(id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created TEXT DEFAULT CURRENT_TIMESTAMP, raw TEXT NOT NULL, report TEXT NOT NULL,
+        added INTEGER, repeats INTEGER, conflicts INTEGER, failed INTEGER)""")
+    for rowid, raw, report in db.execute("SELECT rowid,raw,report FROM old_imports"):
+        db.execute(
+            """INSERT INTO imports VALUES(?,NULL,?,?,?,?,?,?)""",
+            (rowid, raw, report, *totals(json.loads(report))),
+        )
+    db.execute("DROP TABLE old_imports")
+
+
 def schema(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version == VERSION:
@@ -73,7 +122,7 @@ def schema(db):
             raise Problem(
                 "schema_version", "База создана более новой версией Лавки", 503
             )
-        for migrate in (_v1, _v2)[version:]:
+        for migrate in (_v1, _v2, _v3)[version:]:
             migrate(db)
         db.execute(f"PRAGMA user_version={VERSION}")
 
@@ -82,7 +131,7 @@ def schema(db):
 def transaction(path, *, write=False):
     with closing(sqlite3.connect(path, timeout=4)) as db:
         db.row_factory = sqlite3.Row
-        db.create_function("fold", 1, str.casefold)
+        db.create_function("fold", 1, fold)
         db.execute("PRAGMA foreign_keys=ON")
         schema(db)
         with db:

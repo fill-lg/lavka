@@ -3,7 +3,8 @@
 import csv
 import sqlite3
 
-from .errors import Problem, loads
+from .codec import loads
+from .errors import Problem
 from .orchestrator import run
 from .storage import record_failure
 

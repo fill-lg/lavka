@@ -1,61 +1,14 @@
-import json
+from .catalog import PARAMS, validate_query, snapshot, get_item
+from .indexing import invalid
 from .intake import dump, ingest, FIX
 from .errors import Problem
 from .storage import ACTIONS, transaction, check_revision, revision, event
-from .ranking import decide, rank
+from .ranking import decide
 from .content import generate, model, qa
 
 
-def snapshot(db, budget):
-    suppliers = {r["name"]: dict(r) for r in db.execute("select * from suppliers")}
-    items = []
-    for r in db.execute(
-        "select o.data as offer,c.* from offers o left join cards c using(sku) order by o.sku"
-    ):
-        o = json.loads(r["offer"])
-        card = json.loads(r["data"]) if r["data"] else None
-        score = rank(o, suppliers[o["supplier"]], budget)
-        issues = qa(o, card, score["blocks"]) if card else []
-        items.append(
-            dict(
-                offer=o,
-                card=card,
-                state=r["state"] or "new",
-                issues=issues,
-                blocked=bool(score["blocks"])
-                or any(i["level"] == "error" for i in issues),
-                **score,
-            )
-        )
-    seen = set()
-    for item in items:
-        o = item["offer"]
-        key = (o["name"].casefold(), o["brand"].casefold())
-        if key in seen:
-            item["blocked"] = True
-            item["issues"].append(
-                dict(field="title", level="error", message="Повтор названия и бренда")
-            )
-        seen.add(key)
-    return dict(
-        items=sorted(items, key=lambda i: -i["score"]),
-        suppliers=list(suppliers.values()),
-        imports=[
-            dict(r)
-            for r in db.execute("select * from imports order by rowid desc limit 10")
-        ],
-        events=[
-            dict(r)
-            for r in db.execute("select * from events order by id desc limit 200")
-        ],
-    )
-
-
-def transition(db, p, items):
+def transition(db, p, item):
     a = p["action"]
-    item = next((i for i in items if i["offer"]["sku"] == p["sku"]), None)
-    if not item:
-        raise Problem("unknown_sku", "Такого SKU нет в прайсе")
     state, card, o = item["state"], item["card"], item["offer"]
     if state == "published":
         if a == "publish" and not item["blocked"]:
@@ -98,8 +51,14 @@ def transition(db, p, items):
     if state == "review" and any(x["level"] == "error" for x in issues):
         state = "draft"
     db.execute(
-        "replace into cards values(?,?,?,?)",
-        (o["sku"], state, dump(card), dump(issues)),
+        "REPLACE INTO cards(sku,state,data,issues,invalid) VALUES(?,?,?,?,?)",
+        (
+            o["sku"],
+            state,
+            dump(card),
+            dump(issues),
+            int(card is None or invalid(o, card)),
+        ),
     )
     details = {}
     if state == "error":
@@ -116,7 +75,8 @@ def validate(p):
     if not isinstance(p, dict) or p.get("action") not in ACTIONS:
         raise Problem("unknown_action", "Неизвестная команда")
     a = p["action"]
-    allowed = {"action", "sku", "revision", "budget"}
+    validate_query(p)
+    allowed = {"action", "sku", "revision", "budget"} | PARAMS
     specific = {
         "import": "raw",
         "edit": "card",
@@ -179,7 +139,7 @@ def apply(db, p, a, b):
         target = p.get("sku")
         if not target:
             raise Problem("missing_sku", "Укажите SKU товара")
-        result, details = transition(db, p, snapshot(db, b)["items"])
+        result, details = transition(db, p, get_item(db, target, b))
     event(
         db,
         a,
@@ -196,4 +156,4 @@ def run(path, p):
         if a != "read":
             check_revision(db, p.get("revision"))
             apply(db, p, a, b)
-        return dict(revision=revision(db), **snapshot(db, b))
+        return dict(revision=revision(db), **snapshot(db, p))
