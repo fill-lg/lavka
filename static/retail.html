@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ассортимент · Лавка</title>
+    <link rel="stylesheet" href="/retail.css" />
+    <script src="/retail.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a href="/" class="brand"><span>▥</span> Лавка</a>
+        <span class="division">AI · Ассортимент</span>
+        <div class="row right">
+          <a href="/">← К игре</a
+          ><button id="logout" data-do="logout" hidden>Выйти</button>
+        </div>
+      </div>
+      <nav id="nav" class="wrap" aria-label="Разделы"></nav>
+    </header>
+    <main class="wrap">
+      <div role="status" id="status"></div>
+      <div id="intro"></div>
+      <div id="tools"></div>
+      <div id="results" aria-busy="true"></div>
+    </main>
+    <footer class="wrap bar" hidden>
+      <small>Демо · Синтетические данные</small>
+      <small id="mode"></small>
+      <button class="link right" data-do="reset">Сброс демо</button>
+    </footer>
+    <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  </body>
+</html>

@@ -1,3 +1,4 @@
 *.sqlite*
 __pycache__/
 .DS_Store
+tests/browser/node_modules/

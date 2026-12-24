@@ -1,0 +1,11 @@
+{
+  "name": "lavka-acceptance",
+  "private": true,
+  "scripts": {
+    "test": "node demo.cjs && node workflow.cjs && node refresh.cjs",
+    "test:local": "node local.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}
