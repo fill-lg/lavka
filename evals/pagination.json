@@ -5,7 +5,7 @@
     "page_size": 25,
     "total": 5000,
     "bytes": 17387,
-    "median_ms": 4.93
+    "median_ms": 4.89
   },
   {
     "view": "items",
@@ -13,14 +13,14 @@
     "page_size": 6,
     "total": 100,
     "bytes": 4311,
-    "median_ms": 2.08
+    "median_ms": 2.03
   },
   {
     "view": "imports",
     "page_size": 5,
     "total": 10,
-    "bytes": 694,
-    "median_ms": 0.33
+    "bytes": 764,
+    "median_ms": 0.32
   },
   {
     "view": "events",
