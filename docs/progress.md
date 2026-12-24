@@ -81,7 +81,7 @@ VI. Документы и GIF Chromium готовы. Проверка git diff -
 
 ## XXII. Публикация рабочей ветки и первый запуск CI
 
-24 декабря 2026 года по разрешению владельца на GitHub отправлена только ветка [feature/ai-retail-automation](https://github.com/fill-lg/lavka/tree/feature/ai-retail-automation). [Tests № 4](https://github.com/fill-lg/lavka/actions/runs/51540927166) на `a017959` завершился успешно. На CPython 3.9.25 и 3.13.18 прошёл 61 тест без пропусков, проверки шаблона и Ruff. Chromium выполнил шесть сценариев.
+24 декабря 2026 года по разрешению владельца на GitHub отправлена только ветка `feature/ai-retail-automation`. [Tests № 4](https://github.com/fill-lg/lavka/actions/runs/51540927166) на `a017959` завершился успешно. На CPython 3.9.25 и 3.13.18 прошёл 61 тест без пропусков, проверки шаблона и Ruff. Chromium выполнил шесть сценариев.
 
 В каждом задании GitHub предупредил о переходе со среды Node.js 20. В [workflow](../.github/workflows/tests.yml) обновлены checkout, setup-python и setup-node до v6. Версии Python, Node.js 22 для тестов, разрешения и команды проверок сохранены. `actionlint .github/workflows/tests.yml` прошёл, следующий шаг — сверить журналы нового запуска и обновить приёмку.
 
@@ -89,4 +89,10 @@ VI. Документы и GIF Chromium готовы. Проверка git diff -
 
 [Tests № 5](https://github.com/fill-lg/lavka/actions/runs/51541311477) для `a08f6cd` завершился успешно. По журналам и результатам проверок GitHub прошли 3/3 задания без предупреждений. На каждой версии Python прошли 61/61 тест, 30/30 карточек, 6/6 исправлений и 31/31 негативных примеров. Chromium прошёл шесть сценариев. В [приёмке](acceptance.md) приведены отдельные ссылки на задания и границы локальных проверок.
 
-Для проверки следующих коммитов используйте [список запусков ветки](https://github.com/fill-lg/lavka/actions/workflows/tests.yml?query=branch%3Afeature%2Fai-retail-automation) или `gh run list --repo fill-lg/lavka --branch feature/ai-retail-automation --event push`. Ветка main осталась на `397d59b`.
+[Tests № 6](https://github.com/fill-lg/lavka/actions/runs/51541721872) подтвердил те же результаты после обновления отчёта в [коммите 1ef15a5](https://github.com/fill-lg/lavka/commit/1ef15a5245cca5befe2d44541b86bfa13625cb3e). На этом этапе `main` оставалась на `397d59b`.
+
+## XXIV. Слияние и проверка main
+
+[PR №1](https://github.com/fill-lg/lavka/pull/1) прошёл [проверку № 7](https://github.com/fill-lg/lavka/actions/runs/51598320946). После слияния [Tests № 8](https://github.com/fill-lg/lavka/actions/runs/51598739593) проверил `07220a0` в `main`. Все три задания завершились успешно. Локальная `main` обновлена до этого коммита. Все 25 коммитов исходной ветки вошли в её историю, содержимое файлов совпало. После сверки ветка `feature/ai-retail-automation` удалена локально и на GitHub.
+
+[Последующие запуски в main](https://github.com/fill-lg/lavka/actions/workflows/tests.yml?query=branch%3Amain+event%3Apush) также доступны через `gh run list --repo fill-lg/lavka --branch main --event push`.
