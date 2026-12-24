@@ -77,10 +77,16 @@ VI. Документы и GIF Chromium готовы. Проверка git diff -
 
 Из чистого архива 531532a на Python 3.9.6 и 3.13.7 выполнены `python -m unittest -v` (61/61 без пропусков на каждой версии), `python -m evals.run` (30/30 карточек, 6/6 исправлений и 31/31 негативных примеров) и `python -m evals.pagination` (25 позиций на странице 100 из 5 000 товаров). Прошли Ruff, actionlint, браузерный сценарий с предыдущими данными и проверка игры. На 30 карточках с локальной Qwen тоже 0 ошибок и 0 предупреждений. Методика, различия версий и пределы проверки отражены в [оценке](evaluation.md) и [приёмке](acceptance.md).
 
-Остаётся неподтверждённым запуск GitHub Actions на удалённом сервере. Код не публиковался. Платных вызовов не было.
+На момент локальной приёмки запуск GitHub Actions на удалённом сервере ещё не был подтверждён. Код на этом этапе не публиковался. Платных вызовов не было.
 
 ## XXII. Публикация рабочей ветки и первый запуск CI
 
 24 декабря 2026 года по разрешению владельца на GitHub отправлена только ветка [feature/ai-retail-automation](https://github.com/fill-lg/lavka/tree/feature/ai-retail-automation). [Tests № 4](https://github.com/fill-lg/lavka/actions/runs/51540927166) на `a017959` завершился успешно. На CPython 3.9.25 и 3.13.18 прошёл 61 тест без пропусков, проверки шаблона и Ruff. Chromium выполнил шесть сценариев.
 
 В каждом задании GitHub предупредил о переходе со среды Node.js 20. В [workflow](../.github/workflows/tests.yml) обновлены checkout, setup-python и setup-node до v6. Версии Python, Node.js 22 для тестов, разрешения и команды проверок сохранены. `actionlint .github/workflows/tests.yml` прошёл, следующий шаг — сверить журналы нового запуска и обновить приёмку.
+
+## XXIII. Приёмка на GitHub
+
+[Tests № 5](https://github.com/fill-lg/lavka/actions/runs/51541311477) для `a08f6cd` завершился успешно. По журналам и результатам проверок GitHub прошли 3/3 задания без предупреждений. На каждой версии Python прошли 61/61 тест, 30/30 карточек, 6/6 исправлений и 31/31 негативных примеров. Chromium прошёл шесть сценариев. В [приёмке](acceptance.md) приведены отдельные ссылки на задания и границы локальных проверок.
+
+Для проверки следующих коммитов используйте [список запусков ветки](https://github.com/fill-lg/lavka/actions/workflows/tests.yml?query=branch%3Afeature%2Fai-retail-automation) или `gh run list --repo fill-lg/lavka --branch feature/ai-retail-automation --event push`. Ветка main осталась на `397d59b`.
