@@ -56,6 +56,7 @@ const actions = {
   llm: "Запрос LLM",
   agreement: "Соглашение",
   demo: "Демо",
+  refresh_demo: "Обновление демопрайсов",
   reset: "Сброс",
   read: "Чтение",
   edit: "Правка",
@@ -104,6 +105,7 @@ const filters = {
     "llm",
     "agreement",
     "import",
+    "refresh_demo",
     "check",
     "publish",
   ],
@@ -147,24 +149,22 @@ const icon = (name) =>
   html`<svg class="icon" aria-hidden="true" viewBox="0 0 100 100">
     <use href="/retail-icons.svg#${name}"></use>
   </svg>`;
+const productTones = new Map([
+  ["Цвет — синий", "blue"],
+  ["Цвет — белый", "white"],
+  ["Цвет — серый", "gray"],
+]);
+const productSymbols = new Map([
+  ["Шапка", "hat"],
+  ["Варежки", "mitten"],
+  ["Термос", "flask"],
+  ["Грелка", "warmer"],
+  ["Зонт", "umbrella"],
+]);
 const productIcon = (s, specs) => {
-  const tone =
-    new Map([
-      ["Цвет — синий", "blue"],
-      ["Цвет — белый", "white"],
-      ["Цвет — серый", "gray"],
-    ]).get(specs) || "default";
-  return html`<span class="swatch ${tone}"
-    >${icon(
-      s.startsWith("Шапка")
-        ? "hat"
-        : s.startsWith("Варежки")
-          ? "mitten"
-          : s.startsWith("Термос")
-            ? "flask"
-            : "bag",
-    )}</span
-  >`;
+  const tone = productTones.get(specs) || "default";
+  const symbol = productSymbols.get(s.split(" ", 1)[0]) || "bag";
+  return html`<span class="swatch ${tone}">${icon(symbol)}</span>`;
 };
 
 function nav(view, label, filter = "") {
@@ -173,7 +173,7 @@ function nav(view, label, filter = "") {
   </button>`;
 }
 
-function dashboard(c) {
+function dashboard(c, updates = []) {
   const stats = [
     ["Импортировано", c.imported, "items"],
     ["На ревью", c.review, "cards", "review"],
@@ -212,6 +212,20 @@ function dashboard(c) {
         ${icon("mitten")}${icon("hat")}${icon("flask")}
       </div>
     </section>
+    ${updates.length
+      ? html`<section class="panel bar revision-banner">
+          <div>
+            <h2>В демопрайсах есть изменения</h2>
+            <p>
+              Позиций для сверки — ${updates.length}. Проверьте новые данные
+              перед обновлением.
+            </p>
+          </div>
+          <button class="primary" data-do="review-updates">
+            Сверить изменения
+          </button>
+        </section>`
+      : ""}
     <div class="stats">
       ${stats.map(
         ([label, value, view, filter]) =>
@@ -223,11 +237,13 @@ function dashboard(c) {
     <section class="panel">
       <div class="bar">
         <h2>Путь товара</h2>
-        ${c.imported
+        ${c.imported && !updates.length
           ? html`<button class="link" data-do="demo">
               Загрузить демо-прайсы
             </button>`
-          : html`<small>3 поставщика · 30 товаров</small>`}
+          : c.imported
+            ? ""
+            : html`<small>3 поставщика · 30 товаров</small>`}
       </div>
       <div class="steps">
         ${[
@@ -386,10 +402,7 @@ function importRow(r, i) {
   return html`<article class="panel bar">
     <div>
       <h3>Прайс №${r.id} · ${timeText(r.created)}</h3>
-      <p>
-        Добавлено ${r.added} · Повторы ${r.repeats} · Конфликты ${r.conflicts} ·
-        Ошибки ${r.failed}
-      </p>
+      <p>${importSummary(r)}</p>
     </div>
     <button data-do="report" data-index="${i}">Посмотреть отчёт</button>
   </article>`;
@@ -421,7 +434,7 @@ function eventRow(e, i) {
     </div>
     <div>
       ${badge(e.level, e.code === "started" ? "Запрос" : null)}
-      ${e.action === "import" &&
+      ${["import", "refresh_demo"].includes(e.action) &&
       e.status === 200 &&
       /^[1-9][0-9]*$/.test(e.target)
         ? html`<button class="link" data-do="audit-report">
@@ -656,7 +669,7 @@ function render({ query, data, provider }, keepTools) {
   if (view === "overview") {
     put("intro", "");
     put("tools", "");
-    put("results", dashboard(data.counts));
+    put("results", dashboard(data.counts, data.demo_updates));
     return;
   }
   const [key, renderer, empty] = pages[view];
@@ -755,17 +768,100 @@ ${JSON.stringify(card, null, 2)}</textarea
     </form>`,
   );
 }
+function reviewUpdates(updates) {
+  const published = updates
+    .filter((row) => row.state === "published")
+    .map((row) => row.sku);
+  const cards = updates.filter(
+    (row) => !["new", "error"].includes(row.state),
+  ).length;
+  modal(
+    "Сверка демопрайсов",
+    html`<p>
+        Учебные данные · версия 2. Обновятся только перечисленные позиции.
+      </p>
+      <ul class="revisions">
+        ${updates.map(
+          (r) =>
+            html`<li>
+              <div>
+                <b>${r.sku} · ${r.name}</b>
+                <small>${r.supplier} · ${r.source}</small>
+              </div>
+              <div>
+                <small>${fields[r.field]}</small>
+                ${r.field === "stock"
+                  ? html`${r.previous} → <b>${r.current} шт.</b>`
+                  : html`Нет данных → <b>${r.current}</b>`}
+              </div>
+            </li>`,
+        )}
+      </ul>
+      ${cards
+        ? html`<p>
+            Вернём в черновики для повторной проверки и одобрения
+            ${cards === 1 ? "одну карточку" : "карточки (" + cards + ")"}.
+            Предыдущие версии сохранятся в отчёте импорта.
+          </p>`
+        : ""}
+      ${published.length
+        ? html`<p class="danger">
+            До повторной публикации на витрине не будет
+            ${published.length === 1 ? "карточки" : "карточек"}
+            ${published.join(", ")}.
+          </p>`
+        : ""}
+      <div class="row controls">
+        <button class="primary" data-do="apply-updates">
+          Обновить демопрайсы
+        </button>
+        <button data-do="close">Отмена</button>
+      </div>`,
+  );
+}
+function importSummary(r) {
+  return r.updated
+    ? html`Обновлено позиций — ${r.updated} · Демо`
+    : html`Добавлено ${r.added} · Повторы ${r.repeats} · Конфликты
+      ${r.conflicts} · Ошибки ${r.failed}`;
+}
 function report(r) {
   modal(
     "Прайс №" + r.id,
-    html`<p>
-        Добавлено ${r.added} · Повторы ${r.repeats} · Конфликты ${r.conflicts} ·
-        Ошибки ${r.failed}
-      </p>
+    html`<p>${importSummary(r)}</p>
       <details>
-        <summary>Исходный прайс</summary>
+        <summary>
+          ${r.updated ? "Обновлённые строки" : "Исходный прайс"}
+        </summary>
         <pre>${r.raw}</pre>
       </details>
+      ${r.history
+        ? html`<details>
+            <summary>Предыдущие версии</summary>
+            ${r.history.map(
+              (row) =>
+                html`<details>
+                  <summary>
+                    ${row.sku} ·
+                    ${row.previous_state === "new"
+                      ? "Без карточки"
+                      : labels[row.previous_state]}
+                  </summary>
+                  <pre>
+${JSON.stringify(
+                      {
+                        Прайс: JSON.parse(row.previous_offer),
+                        Карточка: JSON.parse(row.previous_card || "null"),
+                        Замечания: JSON.parse(row.previous_issues || "[]"),
+                      },
+                      null,
+                      2,
+                    )}</pre
+                  >
+                </details>`,
+            )}
+          </details>`
+        : ""}
       <table>
         <thead>
           <tr>
@@ -788,4 +884,15 @@ function report(r) {
   );
 }
 
-export { $, html, put, labels, dateText, render, modal, editor, report };
+export {
+  $,
+  html,
+  put,
+  labels,
+  dateText,
+  render,
+  modal,
+  editor,
+  report,
+  reviewUpdates,
+};

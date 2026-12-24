@@ -7,10 +7,10 @@ const { once } = require("node:events");
 const assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "../..");
 const shots = process.env.SCREEN_DIR;
-function capture(page, name) {
+function capture(page, name, fullPage = false) {
   if (!shots) return;
   fs.mkdirSync(shots, { recursive: true });
-  return page.screenshot({ path: path.join(shots, name + ".png") });
+  return page.screenshot({ path: path.join(shots, name + ".png"), fullPage });
 }
 async function run(scenario, env = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lavka-"));

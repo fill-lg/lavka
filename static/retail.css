@@ -441,6 +441,36 @@ dialog {
 .stats button:last-child strong {
   color: #aa531d;
 }
+.revision-banner {
+  margin-top: 18px;
+  border-color: #b6d6c3;
+}
+.revision-banner p {
+  margin-top: 5px;
+}
+.revisions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.revisions li {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: var(--border);
+  font-size: 15px;
+}
+.revisions small {
+  display: block;
+}
+@media (max-width: 550px) {
+  .revisions li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
 .steps {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

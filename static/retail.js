@@ -9,6 +9,7 @@ import {
   modal,
   editor,
   report,
+  reviewUpdates,
 } from "./retail-view.js";
 
 let token = "",
@@ -364,6 +365,14 @@ document.addEventListener("click", async (e) => {
       return $("modal").close();
     case "demo":
       return load(target("suppliers"), { action: "demo" });
+    case "review-updates":
+      return reviewUpdates(data.demo_updates);
+    case "apply-updates":
+      $("modal").close();
+      return load(target("overview"), {
+        action: "refresh_demo",
+        confirm: true,
+      });
     case "reset":
       if (
         confirm(
