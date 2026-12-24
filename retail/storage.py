@@ -10,11 +10,12 @@ from .errors import Problem
 
 from .indexing import columns, fold, invalid, totals
 
-VERSION = 5
+VERSION = 6
 ACTIONS = (
     "read",
     "reset",
     "demo",
+    "refresh_demo",
     "import",
     "agreement",
     "generate",
@@ -151,6 +152,16 @@ def _v5(db):
         PRIMARY KEY(supplier,sku))""")
 
 
+def _v6(db):
+    db.execute("ALTER TABLE imports ADD COLUMN updated INTEGER NOT NULL DEFAULT 0")
+    db.execute("""CREATE TABLE offer_history(
+        import_id INTEGER NOT NULL REFERENCES imports(id),
+        sku TEXT NOT NULL REFERENCES offers(sku),
+        previous_offer TEXT NOT NULL, previous_state TEXT NOT NULL,
+        previous_card TEXT, previous_issues TEXT,
+        PRIMARY KEY(import_id,sku))""")
+
+
 def schema(db):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version == VERSION:
@@ -163,7 +174,7 @@ def schema(db):
             raise Problem(
                 "schema_version", "База создана более новой версией Лавки", 503
             )
-        for migrate in (_v1, _v2, _v3, _v4, _v5)[version:]:
+        for migrate in (_v1, _v2, _v3, _v4, _v5, _v6)[version:]:
             migrate(db)
         db.execute(f"PRAGMA user_version={VERSION}")
 

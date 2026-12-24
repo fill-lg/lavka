@@ -27,6 +27,7 @@ FILTERS = {
         "publish",
         "check",
         "import",
+        "refresh_demo",
     ),
     "history": (),
 }
@@ -113,11 +114,12 @@ def _item(row, today, budget=None):
         budget,
         today,
     )
-    issues = qa(offer, card if card is not None else template(offer), score["blocks"])
-    if row["duplicate"]:
-        issues.append(
-            dict(field="title", level="error", message="Повтор названия и бренда")
-        )
+    issues = qa(
+        offer,
+        card if card is not None else template(offer),
+        score["blocks"],
+        duplicate=row["duplicate"],
+    )
     if row["state"] == "error":
         issues.append(
             dict(
@@ -266,7 +268,17 @@ def snapshot(db, p):
             ).fetchone()
             if not row:
                 raise Problem("unknown_import", "Нет такого импорта", 404)
-            return {"detail": dict(row)}
+            detail = dict(row)
+            if row["updated"]:
+                detail["history"] = [
+                    dict(r)
+                    for r in db.execute(
+                        """SELECT sku,previous_offer,previous_card,previous_state,previous_issues
+                           FROM offer_history WHERE import_id=? ORDER BY sku""",
+                        (row["id"],),
+                    )
+                ]
+            return {"detail": detail}
         where = (
             "(:q='' OR instr(fold(raw),:q)>0) AND (:filter='' OR failed+conflicts>0)"
         )
@@ -277,7 +289,7 @@ def snapshot(db, p):
             where,
             "id DESC",
             args,
-            fields="id,created,added,repeats,conflicts,failed",
+            fields="id,created,added,repeats,conflicts,failed,updated",
         )
         return dict(imports=rows, pagination=info)
     result = _products(db, p, args, today)

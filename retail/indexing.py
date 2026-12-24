@@ -1,4 +1,4 @@
-"""Derived values used by SQLite, computed once per immutable offer."""
+"""Derived values used by SQLite, computed once per offer version."""
 
 from collections import Counter
 from unicodedata import normalize
@@ -22,15 +22,16 @@ def invalid(offer, card):
     return any(i["level"] == "error" for i in qa(offer, card, []))
 
 
-def columns(db, offer):
+def columns(db, offer, *, duplicate=None):
     key = dump([fold(" ".join(offer[k].split())) for k in ("brand", "name")])
-    duplicate = (
-        db.execute(
-            "SELECT 1 FROM offers WHERE identity_key=? AND sku<>? LIMIT 1",
-            (key, offer["sku"]),
-        ).fetchone()
-        is not None
-    )
+    if duplicate is None:
+        duplicate = (
+            db.execute(
+                "SELECT 1 FROM offers WHERE identity_key=? AND sku<>? LIMIT 1",
+                (key, offer["sku"]),
+            ).fetchone()
+            is not None
+        )
     score = rank(offer, {"state": "new"})
     blocked = (
         duplicate

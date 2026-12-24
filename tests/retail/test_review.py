@@ -4,8 +4,9 @@ import json
 from unittest import TestCase
 from unittest.mock import patch
 
-from evals.run import PREVIOUS, evaluate, main
+from evals.run import evaluate, main
 from retail.content import template
+from retail.intake import PREVIOUS
 from .base import RetailServer
 
 

@@ -3,7 +3,7 @@
 from time import perf_counter
 
 from .catalog import PARAMS, validate_query, snapshot, get_item
-from .intake import dump, ingest, FIX
+from .intake import DEMO_FILES, dump, ingest, FIX
 from .errors import Problem
 from .storage import ACTIONS, transaction, check_revision, revision, event
 from .ranking import decide
@@ -11,6 +11,7 @@ from .content import generate, template
 from .providers import model, availability, budget
 from .publication import transition, save
 from .quality import qa
+from .refresh import preview, refresh
 
 
 def validate(p):
@@ -24,10 +25,13 @@ def validate(p):
         "edit": "card",
         "agreement": "agreement",
         "reset": "confirm",
+        "refresh_demo": "confirm",
         "llm": "confirm",
     }
     if a in specific:
         allowed.add(specific[a])
+    if a == "refresh_demo":
+        allowed.discard("sku")
     if set(p) - allowed:
         raise Problem("unexpected_field", "Неизвестное поле команды")
     if not isinstance(p.get("sku", ""), str) or len(p.get("sku", "")) > 160:
@@ -44,13 +48,23 @@ def apply(db, p, a, b):
     target = ""
     details = {}
     if a == "demo":
-        for name in ("0.csv", "1.csv", "home.json"):
-            ingest(db, (FIX / name).read_text(encoding="utf8"))
+        conflicts = 0
+        for name in DEMO_FILES:
+            report = ingest(db, (FIX / name).read_text(encoding="utf8"))
+            conflicts += sum(entry[1] == "Конфликт" for entry in report)
         result = "Обработаны три демонстрационных прайса"
+        if conflicts:
+            result += (
+                f" · Пропущено конфликтов — {conflicts}. Проверьте раздел «Импорт»."
+            )
+            details.update(code="import_issues", level="warning")
+    elif a == "refresh_demo":
+        target, result, details = refresh(db, p.get("confirm"))
     elif a == "reset":
         if p.get("confirm") is not True:
             raise Problem("confirmation", "Подтвердите сброс демо")
         for t in (
+            "offer_history",
             "agreement_skus",
             "attempts",
             "imports",
@@ -107,13 +121,15 @@ def apply(db, p, a, b):
         a,
         target,
         result,
-        change=details.get("code") != "already_published",
+        change=details.get("code") not in ("already_published", "already_current"),
         **details,
     )
 
 
 def _response(db, p, event_id=None):
     data = dict(revision=revision(db), **snapshot(db, p))
+    if p.get("view") == "overview" and data["counts"]["imported"]:
+        data["demo_updates"] = preview(db)
     if p.get("view") != "store":
         calls = db.execute("SELECT calls FROM workflow").fetchone()[0]
         data["provider"] = dict(mode=availability(), remaining=max(0, budget() - calls))

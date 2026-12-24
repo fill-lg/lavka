@@ -11,7 +11,7 @@ from statistics import median
 from .checks import negative_cases
 from retail.content import generate, template
 from retail.errors import Problem
-from retail.intake import FIX, ingest
+from retail.intake import DEMO_FILES, FIX, PREVIOUS, ingest
 from retail.providers import availability, model
 from retail.quality import qa
 from retail.ranking import rank
@@ -19,12 +19,11 @@ from retail.storage import schema
 
 REQUIRED = "sku category brand price stock currency source title short description features seo meta warnings".split()
 FACTS = "sku category brand price stock currency source".split()
-PREVIOUS = Path(__file__).parent / "cases" / "previous.json"
 
 
 def read_set(db):
     schema(db)
-    for name in ("0.csv", "1.csv", "home.json"):
+    for name in DEMO_FILES:
         report = ingest(db, (FIX / name).read_text(encoding="utf-8"))
         if any(row[1] != "Добавлено" for row in report):
             raise ValueError(f"Invalid eval file {name}")

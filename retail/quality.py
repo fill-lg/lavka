@@ -19,7 +19,7 @@ RISK = re.compile(
 )
 
 
-def qa(o, card, blocks):
+def qa(o, card, blocks, *, duplicate=False):
     issues = []
 
     def issue(field, msg, level="error"):
@@ -27,6 +27,8 @@ def qa(o, card, blocks):
 
     for k in blocks:
         issue(k, BLOCKS[k])
+    if duplicate:
+        issue("title", "Повтор названия и бренда")
     if not isinstance(card, dict):
         issue("schema", "Карточка должна быть объектом")
         return issues

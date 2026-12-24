@@ -65,11 +65,7 @@ def transition(db, p, item, generated=None):
                 "blocked", "Проверьте соглашение, остаток, маржу и ошибки карточки"
             )
         raise Problem("transition", "Действие недоступно на текущем этапе")
-    issues = qa(o, card, item["blocks"])
-    if item.get("duplicate"):
-        issues.append(
-            dict(field="title", level="error", message="Повтор названия и бренда")
-        )
+    issues = qa(o, card, item["blocks"], duplicate=item["duplicate"])
     save(db, o, state, card, issues)
     details = {}
     if any(x["level"] == "error" for x in issues) and action == "check":

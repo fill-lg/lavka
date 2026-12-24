@@ -11,6 +11,8 @@ from .indexing import columns, totals
 from .storage import schema as schema
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures"
+DEMO_FILES = ("0.csv", "1.csv", "home.json")
+PREVIOUS = FIX / "archive" / "previous.json"
 FIELDS = "supplier sku name category brand cost price currency stock specs season days source".split()
 RU = "поставщик артикул название категория бренд закупка цена валюта остаток характеристики сезон дни источник".split()
 ALIASES = dict(zip(RU, FIELDS))
@@ -127,7 +129,7 @@ def normalize(row):
     return out
 
 
-def ingest(db, raw):
+def records(raw):
     if not isinstance(raw, str) or len(raw.encode()) > 256000:
         raise Problem("file_size", "Прайс должен быть строкой UTF-8 до 256 КБ")
     data = raw.lstrip("\ufeff").strip()
@@ -137,8 +139,14 @@ def ingest(db, raw):
         raise Problem("bad_csv", "Проверьте кавычки и длину полей в CSV") from None
     if len(rows) > 500:
         raise Problem("row_limit", "Максимум 500 строк")
+    if not rows:
+        raise Problem("empty_file", "Нет строк")
+    return rows
+
+
+def ingest(db, raw):
     report = []
-    for i, row in enumerate(rows, 1):
+    for i, row in enumerate(records(raw), 1):
         try:
             item = normalize(row)
         except ValueError as exc:
@@ -159,8 +167,6 @@ def ingest(db, raw):
             )
             status = "Добавлено"
         report.append([i, status, sku])
-    if not report:
-        raise Problem("empty_file", "Нет строк")
     db.execute(
         """INSERT INTO imports(raw,report,added,repeats,conflicts,failed)
         VALUES(?,?,?,?,?,?)""",
