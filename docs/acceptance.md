@@ -1,16 +1,16 @@
 # Приёмка Лавки · AI Retail Automation
 
-**PASS · 24 декабря 2026 года.** Все обязательные критерии ТЗ проверены. [Ветка feature/ai-retail-automation](https://github.com/fill-lg/lavka/tree/feature/ai-retail-automation) опубликована на GitHub. Все три задания GitHub Actions прошли. Ветка `main` осталась на `397d59b`.
+**PASS · 24 декабря 2026 года.** Все обязательные критерии ТЗ проверены. [PR №1](https://github.com/fill-lg/lavka/pull/1) вошёл в `main` с [коммитом 07220a0](https://github.com/fill-lg/lavka/commit/07220a03cc8c21275525293c7246d0a4345e02af). Все три задания GitHub Actions прошли и до, и после слияния.
 
 ## GitHub Actions
 
-[Tests № 5](https://github.com/fill-lg/lavka/actions/runs/51541311477) проверил [коммит a08f6cd](https://github.com/fill-lg/lavka/commit/a08f6cd194f3f3b864c43d00757daa3d7ce8b715) после отправки ветки. Запуск завершился 24 декабря в 08:02:36 UTC с результатом `success`. Все шаги пройдены с первой попытки, аннотаций GitHub нет. [История запусков этой ветки](https://github.com/fill-lg/lavka/actions/workflows/tests.yml?query=branch%3Afeature%2Fai-retail-automation) включает последующие изменения отчёта.
+[Tests № 8](https://github.com/fill-lg/lavka/actions/runs/51598739593) проверил коммит слияния в `main`. Запуск завершился 24 декабря в 13:53:11 UTC с результатом `success`. GitHub не зарегистрировал ни одной аннотации. Ранее прошли [проверка исходной ветки № 6](https://github.com/fill-lg/lavka/actions/runs/51541721872) и [проверка PR № 7](https://github.com/fill-lg/lavka/actions/runs/51598320946).
 
 | Задание | Статус | Результат по журналу |
 |---|---|---|
-| [Python 3.9.25 · ubuntu-24.04](https://github.com/fill-lg/lavka/actions/runs/51541311477/job/159290658419) | PASS | 61/61 без пропусков. Шаблон, Ruff и проверка форматирования 34 файлов прошли |
-| [Python 3.13.18 · ubuntu-latest](https://github.com/fill-lg/lavka/actions/runs/51541311477/job/159290658333) | PASS | 61/61 без пропусков. Шаблон, Ruff и проверка форматирования 34 файлов прошли |
-| [Chromium · ubuntu-24.04](https://github.com/fill-lg/lavka/actions/runs/51541311477/job/159290657923) | PASS | 6/6 сценариев. Демо до витрины, исходная игра, действия оператора, вход и выход, адаптивность, сверка старых прайсов |
+| [Python 3.9.25 · ubuntu-24.04](https://github.com/fill-lg/lavka/actions/runs/51598739593/job/159481918302) | PASS | 61/61 без пропусков. Шаблон, Ruff и проверка форматирования 34 файлов прошли |
+| [Python 3.13.18 · ubuntu-latest](https://github.com/fill-lg/lavka/actions/runs/51598739593/job/159481918382) | PASS | 61/61 без пропусков. Шаблон, Ruff и проверка форматирования 34 файлов прошли |
+| [Chromium · ubuntu-24.04](https://github.com/fill-lg/lavka/actions/runs/51598739593/job/159481918013) | PASS | 6/6 сценариев. Демо до витрины, исходная игра, действия оператора, вход и выход, адаптивность, сверка старых прайсов |
 
 В обоих заданиях Python проверены структура, полнота и совпадение фактов для 30/30 карточек. Устранены все шесть замечаний. В 31 из 31 негативных сценариев система отреагировала ожидаемым образом. Для запуска CI ключи модели не нужны. [Оценка Qwen](../evals/local.md), миграция базы предыдущей версии и [замер на 5 000 товарах](../evals/pagination.json) выполнены отдельно на локальной машине.
 
@@ -35,7 +35,7 @@
 | Реальный языковой провайдер | PASS | [30 вызовов Qwen](../evals/local.json) и [отдельный браузерный сценарий](../tests/browser/local.cjs) от кнопки LLM до витрины. [Тест транспорта](../tests/retail/test_provider.py) с временным сертификатом проверяет HTTPS и передачу фиктивного ключа |
 | Безопасность локального режима | PASS | [Сессии и защита входа](../tests/retail/test_access.py), [инъекции и ошибки запросов](../tests/retail/test_intake.py), [проверка XSS в Chromium](../tests/browser/workflow.cjs). Границы проверки указаны в [security.md](security.md) |
 | Настройка CI и воспроизведение его шагов | PASS | [Workflow](../.github/workflows/tests.yml), actionlint 1.7.12, две чистые среды Python, Ruff 0.11.12, Node.js 22.24.0, Playwright 1.62.1 и Chromium 151.0.7922.34 |
-| Запуск на GitHub Actions | PASS | [Tests № 5](https://github.com/fill-lg/lavka/actions/runs/51541311477) · три успешных задания в Ubuntu, 0 предупреждений |
+| Запуск на GitHub Actions | PASS | [После обновления workflow](https://github.com/fill-lg/lavka/actions/runs/51541311477) и [после слияния в main](https://github.com/fill-lg/lavka/actions/runs/51598739593) прошли все три задания без предупреждений |
 
 ## Критерии ТЗ
 
@@ -56,7 +56,7 @@
 | 12. Тесты | PASS | По 61 тесту локально на Python 3.9.6 с SQLite 3.54.0 и Python 3.13.7 с SQLite 3.50.4. На GitHub прошёл тот же набор на Python 3.9.25 и 3.13.18. Ошибок и пропусков нет |
 | 13. Документация и запись | PASS | [README](../README.md), [схема БД и API](api.md), [авторство](../AI.md), [20-секундный GIF](../screenshots/retail.gif). Сценарий проходит от W00 в прайсе до публикации и журнала |
 | 14. Дополнительное сравнение | PASS | На общей выборке обновлённых прайсов модель и шаблон дали одинаковые тексты. Данных о преимуществе для продаж или экономии рабочего времени нет |
-| 15–16. Поставка | PASS | Изменения разбиты на коммиты. На GitHub отправлена только ветка feature/ai-retail-automation. Ветку main, релизы, другие репозитории и профиль не меняли. Команды для повторной проверки — в [evaluation.md](evaluation.md) |
+| 15–16. Поставка | PASS | Все 25 коммитов [PR №1](https://github.com/fill-lg/lavka/pull/1) вошли в `main`. Перед удалением исходной ветки проверены история и совпадение файлов. [Команды для повторной проверки](evaluation.md) |
 
 ## Границы результата
 
