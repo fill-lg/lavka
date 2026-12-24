@@ -78,12 +78,12 @@ class Pagination(RetailServer):
         ]:
             self.assertEqual(total(q=q), n)
         self.assertEqual(total(filter="pending"), 20)
-        self.assertEqual(total(filter="ready"), 9)
-        self.assertEqual(total(filter="blocked"), 21)
+        self.assertEqual(total(filter="ready"), 10)
+        self.assertEqual(total(filter="blocked"), 20)
         self.assertEqual(total(filter="ready", budget=300), 1)
         self.assertEqual(total(budget=299), 0)
         self.assertEqual(total(supplier="Полюс"), 10)
-        self.assertEqual(self.send("read", view="overview")["counts"]["blocked"], 21)
+        self.assertEqual(self.send("read", view="overview")["counts"]["blocked"], 20)
         self.approve_supplier(until="2000-01-01")
         self.assertEqual(total(filter="ready"), 0)
         self.assertEqual(

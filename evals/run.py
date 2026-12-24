@@ -14,10 +14,12 @@ from retail.errors import Problem
 from retail.intake import FIX, ingest
 from retail.providers import availability, model
 from retail.quality import qa
+from retail.ranking import rank
 from retail.storage import schema
 
 REQUIRED = "sku category brand price stock currency source title short description features seo meta warnings".split()
 FACTS = "sku category brand price stock currency source".split()
+PREVIOUS = Path(__file__).parent / "cases" / "previous.json"
 
 
 def read_set(db):
@@ -85,10 +87,52 @@ def measure(o, local):
             for k, v in c.items()
             if baseline.get(k) != v
         }
-    issues = qa(o, c, ["stock"] if not o["stock"] else [])
+    # Evaluate offer quality separately from a real operator's agreement decision.
+    blocks = rank(o, {"state": "new"})["blocks"]
+    issues = qa(o, c, [key for key in blocks if key != "supplier"])
     entry["issues"] = [i["level"] + "." + i["field"] for i in issues]
     entry["manual"] = bool(issues)
     return entry
+
+
+def compare_revisions(offers, items):
+    """Recheck the original six inputs with the rules, then inspect the current cards."""
+    earlier = json.loads(PREVIOUS.read_text(encoding="utf-8"))
+    if len(earlier) != 6 or len({o["sku"] for o in earlier}) != 6:
+        raise ValueError("Expected the six original review cases")
+    current = {offer["sku"]: (offer, item) for offer, item in zip(offers, items)}
+    revisions = []
+    for old in earlier:
+        sku = old["sku"]
+        if sku not in current:
+            raise ValueError(f"Missing review case {sku}")
+        offer, item = current[sku]
+        key, expected = (
+            ("stock", "error.stock")
+            if old["stock"] == 0
+            else ("specs", "warning.features")
+        )
+        observed = measure(old, False)["issues"]
+        revisions.append(
+            dict(
+                sku=sku,
+                field=key,
+                previous=old[key],
+                current=offer[key],
+                source=offer["source"],
+                original_check=observed,
+                resolved=(
+                    observed == [expected]
+                    and not old[key]
+                    and bool(offer[key])
+                    and offer["source"] != old["source"]
+                    and offer == {**old, key: offer[key], "source": offer["source"]}
+                    and not item["manual"]
+                    and all(item[k] for k in ("structure", "complete", "facts"))
+                ),
+            )
+        )
+    return revisions
 
 
 def evaluate(local):
@@ -99,6 +143,7 @@ def evaluate(local):
     with closing(sqlite3.connect(":memory:")) as db:
         offers = read_set(db)
         items = [measure(o, local) for o in offers]
+        revisions = compare_revisions(offers, items)
         cases = {} if local else negative_cases(db, offers[0])
     size = len(items)
 
@@ -115,6 +160,7 @@ def evaluate(local):
             any(i.startswith("warning.") for i in row["issues"]) for row in items
         ),
         changed=count("changed"),
+        resolved=f"{sum(r['resolved'] for r in revisions)}/{len(revisions)}",
         ms=round(sum(row["ms"] for row in items), 3),
         median_ms=round(median(row["ms"] for row in items), 3),
     )
@@ -126,7 +172,11 @@ def evaluate(local):
                 metrics[key] = count(key)
         metrics["paid_api_calls"] = 0
     return dict(
-        mode="local" if local else "mock", metrics=metrics, items=items, cases=cases
+        mode="local" if local else "mock",
+        metrics=metrics,
+        items=items,
+        cases=cases,
+        revisions=revisions,
     )
 
 
@@ -146,6 +196,7 @@ def report(data, output):
         "warnings": "С предупреждениями",
         "errors": "С ошибками",
         "changed": "Отличаются от шаблона",
+        "resolved": "Исправлено по новым прайсам",
         "blocked": "Ожидаемые реакции, включая имитации отказов",
         "ms": "Генерация всего, мс",
         "median_ms": "Медиана, мс",
@@ -155,12 +206,33 @@ def report(data, output):
     }
     lines = [f"# {title}", "", "| Метрика | Значение |", "|---|---:|"]
     lines.extend(f"| {labels[k]} | {v} |" for k, v in metrics.items())
-    lines.extend(["", "## Требуют внимания", ""])
+    if metrics["manual"]:
+        lines.extend(["", "## Требуют внимания", ""])
+        lines.extend(
+            f"- {row['sku']} — {', '.join(row['issues'])}"
+            for row in data["items"]
+            if row["manual"]
+        )
     lines.extend(
-        f"- {row['sku']} — {', '.join(row['issues'])}"
-        for row in data["items"]
-        if row["manual"]
+        [
+            "",
+            "## Сверка с предыдущей версией",
+            "",
+            "Все значения учебные. На прежних строках правила QA повторно выявили исходные замечания. "
+            "Указанный режим генерации проверен на 30 актуальных строках. "
+            "Для публикации по-прежнему нужны действующий договор и одобрение оператора.",
+            "",
+            "| SKU | Поле | Было | Стало | Новый источник | Сверка |",
+            "|---|---|---|---|---|---|",
+        ]
     )
+    for r in data["revisions"]:
+        field = "Остаток, шт." if r["field"] == "stock" else "Характеристики"
+        previous = r["previous"] if r["previous"] != "" else "Нет данных"
+        result = "PASS" if r["resolved"] else "FAIL"
+        lines.append(
+            f"| {r['sku']} | {field} | {previous} | {r['current']} | {r['source']} | {result} |"
+        )
     if metrics["changed"]:
         lines.extend(["", "## Отличия от шаблона", ""])
         for row in data["items"]:
@@ -196,11 +268,8 @@ def main():
         or not all(
             row[k] for row in data["items"] for k in ("structure", "facts", "complete")
         )
-        or any(
-            i not in ("warning.features", "error.stock")
-            for r in data["items"]
-            for i in r["issues"]
-        )
+        or any(row["manual"] for row in data["items"])
+        or not all(r["resolved"] for r in data["revisions"])
     ):
         raise SystemExit(1)
 

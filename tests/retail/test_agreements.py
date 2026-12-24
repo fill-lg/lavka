@@ -76,11 +76,18 @@ class ScopedAgreement(RetailServer):
     def test_stock_margin_and_provider_metadata_cannot_bypass_qa(self):
         source = self.approve_supplier()["items"][0]["offer"]
         self.send(
-            "import", raw=dump([dict(source, name="Скидка", sku="RED", cost=1000)])
+            "import",
+            raw=dump(
+                [
+                    dict(source, name="Скидка", sku="RED", cost=1000),
+                    dict(source, name="Нет в наличии", sku="EMPTY", stock=0),
+                ]
+            ),
         )
-        for sku in ("RED", "W08"):
+        for sku in ("RED", "EMPTY"):
             item = self.send("generate", sku=sku, view="cards", focus=sku)["items"][0]
             self.assertTrue(item["blocked"])
+            self.assertIn("price" if sku == "RED" else "stock", item["blocks"])
             if sku == "RED":
                 self.assertLess(item["margin"], 0)
             for card in (

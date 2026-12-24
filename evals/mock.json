@@ -4,10 +4,11 @@
     "structure": "30/30",
     "facts": "30/30",
     "complete": "30/30",
-    "manual": 6,
-    "errors": 3,
-    "warnings": 3,
+    "manual": 0,
+    "errors": 0,
+    "warnings": 0,
     "changed": 0,
+    "resolved": "6/6",
     "ms": 0.061,
     "median_ms": 0.002,
     "blocked": "31/31"
@@ -90,11 +91,9 @@
       "structure": true,
       "facts": true,
       "complete": true,
-      "manual": true,
+      "manual": false,
       "changed": false,
-      "issues": [
-        "warning.features"
-      ],
+      "issues": [],
       "prompt_tokens": null,
       "completion_tokens": null,
       "ms": 0.002
@@ -116,11 +115,9 @@
       "structure": true,
       "facts": true,
       "complete": true,
-      "manual": true,
+      "manual": false,
       "changed": false,
-      "issues": [
-        "error.stock"
-      ],
+      "issues": [],
       "prompt_tokens": null,
       "completion_tokens": null,
       "ms": 0.002
@@ -214,11 +211,9 @@
       "structure": true,
       "facts": true,
       "complete": true,
-      "manual": true,
+      "manual": false,
       "changed": false,
-      "issues": [
-        "warning.features"
-      ],
+      "issues": [],
       "prompt_tokens": null,
       "completion_tokens": null,
       "ms": 0.002
@@ -240,11 +235,9 @@
       "structure": true,
       "facts": true,
       "complete": true,
-      "manual": true,
+      "manual": false,
       "changed": false,
-      "issues": [
-        "error.stock"
-      ],
+      "issues": [],
       "prompt_tokens": null,
       "completion_tokens": null,
       "ms": 0.002
@@ -338,11 +331,9 @@
       "structure": true,
       "facts": true,
       "complete": true,
-      "manual": true,
+      "manual": false,
       "changed": false,
-      "issues": [
-        "warning.features"
-      ],
+      "issues": [],
       "prompt_tokens": null,
       "completion_tokens": null,
       "ms": 0.002
@@ -364,11 +355,9 @@
       "structure": true,
       "facts": true,
       "complete": true,
-      "manual": true,
+      "manual": false,
       "changed": false,
-      "issues": [
-        "error.stock"
-      ],
+      "issues": [],
       "prompt_tokens": null,
       "completion_tokens": null,
       "ms": 0.002
@@ -418,5 +407,73 @@
     "stub.timeout": true,
     "stub.array": true,
     "stub.duplicates": true
-  }
+  },
+  "revisions": [
+    {
+      "sku": "W06",
+      "field": "specs",
+      "previous": "",
+      "current": "Цвет — синий",
+      "source": "demo/0/v2",
+      "original_check": [
+        "warning.features"
+      ],
+      "resolved": true
+    },
+    {
+      "sku": "W08",
+      "field": "stock",
+      "previous": 0,
+      "current": 12,
+      "source": "demo/0/v2",
+      "original_check": [
+        "error.stock"
+      ],
+      "resolved": true
+    },
+    {
+      "sku": "W16",
+      "field": "specs",
+      "previous": "",
+      "current": "Цвет — серый",
+      "source": "demo/1/v2",
+      "original_check": [
+        "warning.features"
+      ],
+      "resolved": true
+    },
+    {
+      "sku": "W18",
+      "field": "stock",
+      "previous": 0,
+      "current": 8,
+      "source": "demo/1/v2",
+      "original_check": [
+        "error.stock"
+      ],
+      "resolved": true
+    },
+    {
+      "sku": "W26",
+      "field": "specs",
+      "previous": "",
+      "current": "Цвет — белый",
+      "source": "demo/2/v2",
+      "original_check": [
+        "warning.features"
+      ],
+      "resolved": true
+    },
+    {
+      "sku": "W28",
+      "field": "stock",
+      "previous": 0,
+      "current": 16,
+      "source": "demo/2/v2",
+      "original_check": [
+        "error.stock"
+      ],
+      "resolved": true
+    }
+  ]
 }
